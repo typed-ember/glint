@@ -8,10 +8,28 @@ import { NamedArgs, UnwrapNamedArgs } from './integration';
  * Given an "args hash" (e.g. `{ Named: {...}; Positional: [...] }`),
  * returns a tuple type representing the parameters
  */
-export type InvokableArgs<Args> = [
-  ...positional: Constrain<Get<Args, 'Positional'>, Array<unknown>, []>,
-  ...named: MaybeNamed<NamedArgs<Get<Args, 'Named'>>>,
-];
+export type InvokableArgs<Args> = WithNamedArgs<
+  Constrain<Get<Args, 'Positional'>, Array<unknown>, []>,
+  MaybeNamed<NamedArgs<Get<Args, 'Named'>>>
+>;
+
+// Named args are passed after the positional ones, so in a single tuple they'd
+// land in the slot of an omitted optional positional arg (#1173). When there
+// are named args, each number of positional args a caller may pass gets its own
+// tuple instead, and TypeScript resolves a call against the union like a set of
+// overloads. Named-only args still get a single tuple, which `MaybeNamed`'s
+// pre-binding patterns rely on.
+type WithNamedArgs<Positional extends unknown[], Named extends unknown[]> = Named extends []
+  ? [...positional: Positional, ...named: Named]
+  : [...positional: PositionalArities<Positional>, ...named: Named];
+
+// `[a: A, b?: B]` becomes `[a: A, b?: B] | [a: A]`. Tuples without optional
+// elements, or with a rest element, stay as they are.
+type PositionalArities<T extends unknown[]> = number extends T['length']
+  ? T
+  : T extends Required<T>
+    ? T
+    : T | PositionalArities<T extends [...infer Init, unknown?] ? Init : []>;
 
 /** Given a signature `S`, get back the normalized `Args` type. */
 export type ComponentSignatureArgs<S> = S extends {

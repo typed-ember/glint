@@ -262,3 +262,39 @@ const OptionalArgCurriedTest = <template>
     {{/let}}
   </template>;
 }
+
+// Issue #1173: optional positional args alongside named args.
+{
+  class PositionalComponent extends Component<{
+    Args: {
+      Positional: [name: string, age?: number];
+      Named: { key: string };
+    };
+  }> {}
+
+  const YieldsBound: TOC<{
+    Blocks: { default: [WithBoundArgs<typeof PositionalComponent, 'key'>] };
+  }> = <template>{{yield (component PositionalComponent key="k")}}</template>;
+
+  const OptionalPositionalTest = <template>
+    {{#let (component PositionalComponent key="k") as |Bound|}}
+      {{Bound "a"}}
+      {{Bound "a" 1}}
+      {{Bound "a" key="other"}}
+    {{/let}}
+
+    {{#let (component PositionalComponent "a") as |Bound|}}
+      {{Bound key="k"}}
+      {{Bound 1 key="k"}}
+      {{! @glint-expect-error: missing required named arg }}
+      {{Bound 1}}
+    {{/let}}
+
+    <YieldsBound as |Bound|>
+      {{Bound "a"}}
+      {{Bound "a" 1 key="other"}}
+      {{! @glint-expect-error: missing required positional arg }}
+      {{Bound key="other"}}
+    </YieldsBound>
+  </template>;
+}
