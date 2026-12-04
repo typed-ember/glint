@@ -2,7 +2,8 @@ import { GlintEnvironment } from '@glint/ember-tsc/config/index';
 import { rewriteModule } from '@glint/ember-tsc/transform/index';
 import { rewriteModuleStandalone } from '@glint/ember-tsc/transform/standalone';
 import { stripIndent } from 'common-tags';
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import ts from 'typescript';
 import { describe, expect, test } from 'vitest';
@@ -41,23 +42,23 @@ function describeDirective(directive: {
   };
 }
 
-function collectTemplateFiles(dir: string, out: Array<string>): Array<string> {
-  for (const name of readdirSync(dir)) {
-    if (name === 'node_modules' || name.startsWith('.')) continue;
-    const path = join(dir, name);
-    if (statSync(path).isDirectory()) {
-      collectTemplateFiles(path, out);
-    } else if (/\.g[jt]s$/.test(name)) {
-      out.push(path);
-    }
-  }
-  return out;
+// Only tracked files: other packages' tests write and delete template files
+// in their own sources while this suite runs, so a directory walk can list a
+// file that is gone by the time its test reads it.
+function collectTemplateFiles(dir: string): Array<string> {
+  return execFileSync('git', ['ls-files', '-z', '--', '*.gts', '*.gjs'], {
+    cwd: dir,
+    encoding: 'utf8',
+  })
+    .split('\0')
+    .filter(Boolean)
+    .map((file) => join(dir, file));
 }
 
 describe('Transform: rewriteModuleStandalone', () => {
   describe('matches rewriteModule on the test-packages corpus', () => {
     const root = resolve(__dirname, '..', '..', '..');
-    const files = collectTemplateFiles(root, []).sort();
+    const files = collectTemplateFiles(root).sort();
 
     expect(files.length).toBeGreaterThan(50);
 
