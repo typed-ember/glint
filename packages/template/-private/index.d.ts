@@ -16,6 +16,7 @@ import {
   MaybeNamed,
   PrebindArgs,
   SliceFrom,
+  UnionKeysOf,
 } from './signature';
 
 /**
@@ -143,16 +144,24 @@ export type ModifierLike<S = unknown> = Invokable<
  * arg when invoking the yielded component.
  */
 export type WithBoundArgs<T extends Invokable<AnyFunction>, BoundArgs extends NamedArgNames<T>> =
-  T extends Invokable<(...args: [...positional: infer P, named: infer N]) => infer R>
-    ? Invokable<
-        (
-          ...args: [
-            ...positional: P,
-            ...named: MaybeNamed<PrebindArgs<UnwrapNamedArgs<NonNullable<N>>, BoundArgs>>,
-          ]
-        ) => R
-      >
+  T extends Invokable<(...args: infer Args) => infer R>
+    ? Invokable<BindNamedArgs<Args, R, BoundArgs>>
     : never;
+
+// `Args` is a union of tuples when there are optional positional args and named
+// args (see `InvokableArgs`). Binding each one separately gives a union of
+// functions, like the value `{{component}}`, `{{helper}}` and `{{modifier}}`
+// return when they pre-bind named args.
+type BindNamedArgs<Args, R, BoundArgs> = Args extends [...positional: infer P, named?: infer N]
+  ? (
+      ...args: [
+        ...positional: P,
+        ...named: MaybeNamed<PrebindNamedArgs<UnwrapNamedArgs<NonNullable<N>>, BoundArgs>>,
+      ]
+    ) => R
+  : never;
+
+type PrebindNamedArgs<Named, BoundArgs> = PrebindArgs<Named, BoundArgs & UnionKeysOf<Named>>;
 
 /**
  * Similar to `WithBoundArgs`, this utility type provides a shorthand

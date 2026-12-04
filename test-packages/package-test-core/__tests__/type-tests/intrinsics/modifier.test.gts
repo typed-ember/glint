@@ -1,5 +1,5 @@
 import Modifier, { modifier } from 'ember-modifier';
-import type { ModifierLike } from '@glint/template';
+import type { ModifierLike, WithBoundArgs } from '@glint/template';
 import { array } from '@ember/helper';
 import { hash } from '@ember/helper';
 import { on } from '@ember/modifier';
@@ -167,5 +167,49 @@ const PrebindingTest = <template>
 
     {{! @glint-expect-error: not a number }}
     <div {{(modifier numeric "one")}}></div>
+  </template>;
+}
+
+// Issue #624: an optional positional arg before optional named args.
+{
+  class DebounceModifier extends Modifier<{
+    Element: HTMLElement;
+    Args: {
+      Positional: [enabled: boolean, label?: string];
+      Named: { debounce?: number };
+    };
+  }> {}
+
+  const boundDebounce = {} as WithBoundArgs<typeof DebounceModifier, 'debounce'>;
+
+  const debounce = modifier(
+    (_el: HTMLElement, _positional: [boolean, string?], _named: { debounce?: number }) => {},
+  );
+
+  const OptionalPositionalTest = <template>
+    <div {{DebounceModifier true}}></div>
+    <div {{DebounceModifier true debounce=100}}></div>
+    <div {{DebounceModifier true "label" debounce=100}}></div>
+    <div {{debounce true debounce=100}}></div>
+    <div {{debounce true "label" debounce=100}}></div>
+
+    {{#let (modifier DebounceModifier debounce=100) as |bound|}}
+      <div {{bound true}}></div>
+      <div {{bound true "label"}}></div>
+    {{/let}}
+
+    {{#let (modifier DebounceModifier true) as |bound|}}
+      <div {{bound}}></div>
+      <div {{bound "label" debounce=100}}></div>
+    {{/let}}
+
+    <div {{boundDebounce true}}></div>
+    <div {{boundDebounce true "label" debounce=200}}></div>
+
+    {{! @glint-expect-error: optional positional arg has the wrong type }}
+    <div {{DebounceModifier true 1 debounce=100}}></div>
+
+    {{! @glint-expect-error: missing required positional arg }}
+    <div {{DebounceModifier debounce=100}}></div>
   </template>;
 }

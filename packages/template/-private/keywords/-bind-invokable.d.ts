@@ -65,7 +65,7 @@ type BindInvokableSignatures<Prefix extends number, Kind> = {
     Return extends Kind,
     GivenPositional extends PrefixOf<SliceFrom<Positional, Prefix>>,
   >(
-    invokable: (...args: [...Positional]) => Return,
+    invokable: (...args: Positional) => Return,
     ...args: GivenPositional
   ): Invokable<
     (

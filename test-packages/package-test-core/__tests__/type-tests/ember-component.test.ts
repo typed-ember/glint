@@ -164,15 +164,25 @@ import '@glint/ember-tsc/types';
     123,
   );
 
+  // The args are checked against each arity at once, so a bad positional arg
+  // is reported on the first one.
   resolve(PositionalArgsComponent)(
+    // @ts-expect-error: extra positional arg
     'a',
     1,
-    // @ts-expect-error: extra positional arg
     true,
+  );
+
+  resolve(PositionalArgsComponent)(
+    // @ts-expect-error: incorrect type for named arg
+    'a',
+    { key: 1, ...NamedArgsMarker },
   );
 
   resolve(PositionalArgsComponent)('a');
   resolve(PositionalArgsComponent)('a', 1);
+  resolve(PositionalArgsComponent)('a', { key: 'k', ...NamedArgsMarker });
+  resolve(PositionalArgsComponent)('a', 1, { key: 'k', ...NamedArgsMarker });
 }
 
 // Components are `ComponentLike`

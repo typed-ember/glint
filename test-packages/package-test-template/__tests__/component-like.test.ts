@@ -100,21 +100,25 @@ import TestComponent from './test-component';
   // @ts-expect-error: missing required positional arg
   resolve(PositionalArgsComponent)({ ...NamedArgsMarker });
 
+  // The args are checked against each arity at once, so a bad positional arg
+  // is reported on the first one.
   resolve(PositionalArgsComponent)(
-    'hello',
     // @ts-expect-error: incorrect type for positional arg
+    'hello',
     'ok',
   );
 
   resolve(PositionalArgsComponent)(
+    // @ts-expect-error: extra positional arg
     'a',
     1,
-    // @ts-expect-error: extra positional arg
     true,
   );
 
   resolve(PositionalArgsComponent)('a');
   resolve(PositionalArgsComponent)('a', 1);
+  resolve(PositionalArgsComponent)('a', { key: 'k', ...NamedArgsMarker });
+  resolve(PositionalArgsComponent)('a', 1, { key: 'k', ...NamedArgsMarker });
 }
 
 // Unions of arg types
