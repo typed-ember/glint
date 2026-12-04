@@ -2,8 +2,21 @@
   "solution": {
     "@glint/ember-tsc": {
       "impact": "patch",
-      "oldVersion": "1.14.3",
-      "newVersion": "1.14.4",
+      "oldVersion": "1.14.4",
+      "newVersion": "1.14.5",
+      "tagName": "latest",
+      "constraints": [
+        {
+          "impact": "patch",
+          "reason": "Has dependency `workspace:*` on @glint/template"
+        }
+      ],
+      "pkgJSONPath": "./packages/ember-tsc/package.json"
+    },
+    "@glint/template": {
+      "impact": "patch",
+      "oldVersion": "1.11.1",
+      "newVersion": "1.11.2",
       "tagName": "latest",
       "constraints": [
         {
@@ -11,15 +24,12 @@
           "reason": "Appears in changelog section :bug: Bug Fix"
         }
       ],
-      "pkgJSONPath": "./packages/ember-tsc/package.json"
-    },
-    "@glint/template": {
-      "oldVersion": "1.11.1"
+      "pkgJSONPath": "./packages/template/package.json"
     },
     "@glint/tsserver-plugin": {
       "impact": "patch",
-      "oldVersion": "2.7.16",
-      "newVersion": "2.7.17",
+      "oldVersion": "2.7.17",
+      "newVersion": "2.7.18",
       "tagName": "latest",
       "constraints": [
         {
@@ -33,5 +43,5 @@
       "oldVersion": "2.0.1"
     }
   },
-  "description": "## Release (2026-11-16)\n\n* @glint/ember-tsc 1.14.4 (patch)\n* @glint/tsserver-plugin 2.7.17 (patch)\n\n#### :bug: Bug Fix\n* `@glint/ember-tsc`\n  * [#1276](https://github.com/typed-ember/glint/pull/1276) Report Glint's errors once in VS Code ([@evoactivity](https://github.com/evoactivity))\n\n#### :house: Internal\n* [#1277](https://github.com/typed-ember/glint/pull/1277) Fix the TypeScript 7 server test for native-preview 1.0.2 ([@NullVoxPopuli-ai-agent](https://github.com/NullVoxPopuli-ai-agent))\n\n#### Committers: 2\n- @NullVoxPopuli's reduced-access machine account for AI usage ([@NullVoxPopuli-ai-agent](https://github.com/NullVoxPopuli-ai-agent))\n- Liam ([@evoactivity](https://github.com/evoactivity))\n"
+  "description": "## Release (2026-12-04)\n\n* @glint/ember-tsc 1.14.5 (patch)\n* @glint/template 1.11.2 (patch)\n* @glint/tsserver-plugin 2.7.18 (patch)\n\n#### :bug: Bug Fix\n* `@glint/template`\n  * [#1280](https://github.com/typed-ember/glint/pull/1280) Allow omitting optional positional args before named args ([@aklkv](https://github.com/aklkv))\n\n#### :house: Internal\n* [#1282](https://github.com/typed-ember/glint/pull/1282) List the parity test's corpus from git ([@aklkv](https://github.com/aklkv))\n\n#### Committers: 1\n- Alexey Kulakov ([@aklkv](https://github.com/aklkv))\n"
 }

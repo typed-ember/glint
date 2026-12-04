@@ -1,5 +1,21 @@
 # Changelog
 
+## Release (2026-12-04)
+
+* @glint/ember-tsc 1.14.5 (patch)
+* @glint/template 1.11.2 (patch)
+* @glint/tsserver-plugin 2.7.18 (patch)
+
+#### :bug: Bug Fix
+* `@glint/template`
+  * [#1280](https://github.com/typed-ember/glint/pull/1280) Allow omitting optional positional args before named args ([@aklkv](https://github.com/aklkv))
+
+#### :house: Internal
+* [#1282](https://github.com/typed-ember/glint/pull/1282) List the parity test's corpus from git ([@aklkv](https://github.com/aklkv))
+
+#### Committers: 1
+- Alexey Kulakov ([@aklkv](https://github.com/aklkv))
+
 ## Release (2026-11-16)
 
 * @glint/ember-tsc 1.14.4 (patch)
