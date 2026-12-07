@@ -232,10 +232,10 @@ export function templateToTypescript(
   }: TemplateToTypescriptOptions,
 ): RewriteResult {
   let { prefix, suffix } = embeddingSyntax;
-  let template = `${''.padEnd(prefix.length)}${originalTemplate}${''.padEnd(suffix.length)}`;
-
   return mapTemplateContents(originalTemplate, { embeddingSyntax }, (ast, mapper) => {
     let { rangeForNode } = mapper;
+    // Padded so that offsets in it line up with those from `rangeForNode`.
+    let template = `${''.padEnd(prefix.length)}${mapper.templateText}${''.padEnd(suffix.length)}`;
     let scope = new ScopeStack([]);
     let inHtmlContext: 'svg' | 'math' | 'default' = 'default';
 
@@ -681,15 +681,31 @@ export function templateToTypescript(
       });
     }
 
+    // Reports that a keyword such as `{{if}}` has the wrong number of params.
+    // The params it has are still emitted, so completions work in them while
+    // the rest are being typed, as in `{{if this.`.
+    function emitWithWrongParams(
+      node: AST.MustacheStatement | AST.SubExpression,
+      message: string,
+    ): void {
+      mapper.error(message, rangeForNode(node));
+      mapper.text('(__glintDSL__.noop([');
+      for (let param of node.params) {
+        emitExpression(param);
+        mapper.text(', ');
+      }
+      mapper.text(']) as any)');
+    }
+
     function emitIfExpression(
       formInfo: SpecialFormInfo,
       node: AST.MustacheStatement | AST.SubExpression,
     ): void {
       mapper.forNode(node, () => {
-        assert(
-          node.params.length >= 2,
-          () => `{{${formInfo.name}}} requires at least two parameters`,
-        );
+        if (!(node.params.length >= 2)) {
+          emitWithWrongParams(node, `{{${formInfo.name}}} requires at least two parameters`);
+          return;
+        }
 
         mapper.text('(');
         emitExpression(node.params[0]);
@@ -712,10 +728,10 @@ export function templateToTypescript(
       node: AST.MustacheStatement | AST.SubExpression,
     ): void {
       mapper.forNode(node, () => {
-        assert(
-          node.params.length >= 2,
-          () => `{{${formInfo.name}}} requires at least two parameters`,
-        );
+        if (!(node.params.length >= 2)) {
+          emitWithWrongParams(node, `{{${formInfo.name}}} requires at least two parameters`);
+          return;
+        }
 
         mapper.text('!(');
         emitExpression(node.params[0]);
@@ -755,10 +771,10 @@ export function templateToTypescript(
             node.hash.pairs.length === 0,
             () => `{{${formInfo.name}}} only accepts positional parameters`,
           );
-          assert(
-            node.params.length === 2,
-            () => `{{${formInfo.name}}} requires exactly two parameters`,
-          );
+          if (!(node.params.length === 2)) {
+            emitWithWrongParams(node, `{{${formInfo.name}}} requires exactly two parameters`);
+            return;
+          }
 
           const [left, right] = node.params;
 
@@ -784,10 +800,10 @@ export function templateToTypescript(
             node.hash.pairs.length === 0,
             () => `{{${formInfo.name}}} only accepts positional parameters`,
           );
-          assert(
-            node.params.length >= 2,
-            () => `{{${formInfo.name}}} requires at least two parameters`,
-          );
+          if (!(node.params.length >= 2)) {
+            emitWithWrongParams(node, `{{${formInfo.name}}} requires at least two parameters`);
+            return;
+          }
 
           mapper.text('(');
           for (const [index, param] of node.params.entries()) {
@@ -819,10 +835,10 @@ export function templateToTypescript(
             node.hash.pairs.length === 0,
             () => `{{${formInfo.name}}} only accepts positional parameters`,
           );
-          assert(
-            node.params.length === 1,
-            () => `{{${formInfo.name}}} requires exactly one parameter`,
-          );
+          if (!(node.params.length === 1)) {
+            emitWithWrongParams(node, `{{${formInfo.name}}} requires exactly one parameter`);
+            return;
+          }
 
           const [param] = node.params;
 
@@ -924,7 +940,9 @@ export function templateToTypescript(
     }
 
     function emitIdentifierReference(name: string, hbsOffset: number): void {
-      if (treatAsGlobal(name)) {
+      // A placeholder is emitted as a plain name, never as a global.
+      let placeholder = mapper.isPlaceholder({ start: hbsOffset, end: hbsOffset + name.length });
+      if (!placeholder && treatAsGlobal(name)) {
         // Emit dotted property access (e.g. `__glintDSL__.Globals.eq`) when
         // `name` is a valid JS identifier so the TS language service surfaces
         // JSDoc, go-to-definition, and completions for the underlying member
@@ -1790,12 +1808,9 @@ export function templateToTypescript(
     }
 
     function emitIfStatement(formInfo: SpecialFormInfo, node: AST.BlockStatement): void {
-      mapper.forNode(node, () => {
-        assert(
-          node.params.length === 1,
-          () => `{{#${formInfo.name}}} requires exactly one condition`,
-        );
+      if (!hasOneCondition(formInfo, node)) return;
 
+      mapper.forNode(node, () => {
         mapper.text('if (');
         emitExpression(node.params[0]);
         mapper.text(') {');
@@ -1823,13 +1838,38 @@ export function templateToTypescript(
       });
     }
 
-    function emitUnlessStatement(formInfo: SpecialFormInfo, node: AST.BlockStatement): void {
-      mapper.forNode(node, () => {
-        assert(
-          node.params.length === 1,
-          () => `{{#${formInfo.name}}} requires exactly one condition`,
-        );
+    /**
+     * Reports an `{{#if}}` or `{{#unless}}` that does not have exactly one
+     * condition, such as one whose condition is still being typed. The error
+     * covers the keyword, and the block's contents are still emitted, each
+     * branch in a plain `{ }` block, so they are checked and completions work
+     * inside them.
+     */
+    function hasOneCondition(formInfo: SpecialFormInfo, node: AST.BlockStatement): boolean {
+      if (node.params.length === 1) return true;
 
+      mapper.error(`{{#${formInfo.name}}} requires exactly one condition`, rangeForNode(node.path));
+      mapper.forNode(node, () => {
+        for (let block of [node.program, node.inverse]) {
+          if (!block) continue;
+          mapper.text('{');
+          mapper.newline();
+          mapper.indent();
+          for (let statement of block.body) {
+            emitTopLevelStatement(statement);
+          }
+          mapper.dedent();
+          mapper.text('}');
+          mapper.newline();
+        }
+      });
+      return false;
+    }
+
+    function emitUnlessStatement(formInfo: SpecialFormInfo, node: AST.BlockStatement): void {
+      if (!hasOneCondition(formInfo, node)) return;
+
+      mapper.forNode(node, () => {
         mapper.text('if (!(');
         emitExpression(node.params[0]);
         mapper.text(')) {');
@@ -2208,7 +2248,11 @@ export function templateToTypescript(
       // Synthetic accesses should always use `[]` notation to avoid incidentally triggering
       // `noPropertyAccessFromIndexSignature`. Emitting `{{foo.bar}}` property accesses, however,
       // should use `.` notation for exactly the same reason.
-      if (!synthetic && isSafeKey(name)) {
+      // A placeholder is a letter outside ASCII, and is still emitted after
+      // a `.` so that completions for it are member completions.
+      let placeholder =
+        offset !== undefined && mapper.isPlaceholder({ start: offset, end: offset + name.length });
+      if (!synthetic && (isSafeKey(name) || placeholder)) {
         mapper.text(optional ? '?.' : '.');
         if (offset) {
           mapper.identifier(name, offset);

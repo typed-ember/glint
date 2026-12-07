@@ -802,17 +802,45 @@ describe('Language Server: Diagnostics (ts plugin)', () => {
           "code": 0,
           "end": {
             "line": 5,
-            "offset": 19,
+            "offset": 24,
           },
           "source": "glint",
           "start": {
             "line": 5,
             "offset": 17,
           },
-          "text": "Parse error on line 2:
-          <div>SYNTAX {{ERROR</div>  
-      ------------------^
-      Expecting 'OPEN_SEXPR', 'ID', 'OPEN_ARRAY', 'STRING', 'NUMBER', 'BOOLEAN', 'UNDEFINED', 'NULL', 'DATA', got 'INVALID'",
+          "text": "This mustache is not closed",
+        },
+        {
+          "category": "error",
+          "code": 2552,
+          "end": {
+            "line": 5,
+            "offset": 24,
+          },
+          "relatedInformation": [
+            {
+              "category": "message",
+              "code": 2728,
+              "message": "'Error' is declared here.",
+              "span": {
+                "end": {
+                  "line": 1087,
+                  "offset": 18,
+                },
+                "file": "\${repoRootPath}/node_modules/.pnpm/__PNPM_VIRTUAL_STORE__/node_modules/typescript/lib/lib.es5.d.ts",
+                "start": {
+                  "line": 1087,
+                  "offset": 13,
+                },
+              },
+            },
+          ],
+          "start": {
+            "line": 5,
+            "offset": 19,
+          },
+          "text": "Cannot find name 'ERROR'. Did you mean 'Error'?",
         },
       ]
     `);
@@ -898,18 +926,15 @@ describe('Language Server: Diagnostics (ts plugin)', () => {
           "category": "error",
           "code": 0,
           "end": {
-            "line": 9,
-            "offset": 3,
+            "line": 7,
+            "offset": 42,
           },
           "source": "glint",
           "start": {
             "line": 7,
-            "offset": 42,
+            "offset": 34,
           },
-          "text": "Parse error on line 4:
-      ...}    <div></div>  
-      ---------------------^
-      Expecting 'OPEN_INVERSE_CHAIN', 'INVERSE', 'OPEN_ENDBLOCK', got 'EOF'",
+          "text": "The \`let\` block is not closed",
         },
         {
           "category": "error",
@@ -1194,5 +1219,40 @@ describe('Language Server: Diagnostics (ts plugin)', () => {
     );
 
     expect(diagnostics).toMatchInlineSnapshot(`[]`);
+  });
+
+  test('a name that is still to be typed is reported once, and the rest is still checked', async () => {
+    const code = stripIndent`
+      import Component from '@glimmer/component';
+
+      export default class Demo extends Component {
+        first = 1;
+
+        <template>
+          {{this.
+          <p>{{this.first}}</p>
+          <p>{{this.missing}}</p>
+        </template>
+      }
+    `;
+
+    const diagnostics = await requestTsserverDiagnostics(
+      'ts-template-imports-app/src/empty-fixture.gts',
+      'glimmer-ts',
+      code,
+    );
+
+    // TypeScript's error for the placeholder name is not reported. The repair
+    // already says that the name is missing.
+    expect(
+      diagnostics.map((diagnostic: { text: string; start: { line: number } }) => [
+        diagnostic.start.line,
+        diagnostic.text,
+      ]),
+    ).toEqual([
+      [7, 'A name is missing after `.`'],
+      [7, 'This mustache is not closed'],
+      [9, "Property 'missing' does not exist on type 'Demo'."],
+    ]);
   });
 });

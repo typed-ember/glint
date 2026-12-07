@@ -165,6 +165,200 @@ describe('Language Server: Completions (ts plugin)', () => {
     `);
   });
 
+  describe('while a component tag is being typed', () => {
+    const demo = stripIndent`
+      import Component from '@glimmer/component';
+
+      interface DemoSignature {
+        Args: {
+          name?: 'one' | 'two';
+          foo: string;
+        };
+      }
+
+      export default class Demo extends Component<DemoSignature> {
+        <template>{{this.args.name}}</template>
+      }
+    `;
+
+    const names = (completions: Array<{ name: string }> | undefined): string[] =>
+      (completions ?? []).map((completion) => completion.name).sort();
+
+    test('offers arg names after `@` on an unclosed tag', async () => {
+      const code = `${demo}
+export const Row = <template>
+  <Demo @%
+</template>;
+`;
+      const completions = await requestCompletion(
+        'ts-template-imports-app/src/index.gts',
+        'glimmer-ts',
+        code,
+      );
+      expect(names(completions)).toEqual(expect.arrayContaining(['foo', 'name']));
+    });
+
+    test('offers arg values in an unclosed attribute value', async () => {
+      const code = `${demo}
+export const Row = <template>
+  <Demo @name="%
+</template>;
+`;
+      const completions = await requestCompletion(
+        'ts-template-imports-app/src/index.gts',
+        'glimmer-ts',
+        code,
+      );
+      expect(names(completions)).toEqual(['one', 'two']);
+    });
+
+    test('offers arg names after `@` on an unclosed tag in the middle of a template', async () => {
+      const code = `${demo}
+export const Row = <template>
+  <Demo @%
+  <p>more</p>
+  {{this.after}}
+</template>;
+`;
+      const completions = await requestCompletion(
+        'ts-template-imports-app/src/index.gts',
+        'glimmer-ts',
+        code,
+      );
+      expect(names(completions)).toEqual(expect.arrayContaining(['foo', 'name']));
+    });
+
+    test('offers arg values in an unclosed attribute value in the middle of a template', async () => {
+      const code = `${demo}
+export const Row = <template>
+  <Demo @name="%
+  <p>more</p>
+  {{this.after}}
+</template>;
+`;
+      const completions = await requestCompletion(
+        'ts-template-imports-app/src/index.gts',
+        'glimmer-ts',
+        code,
+      );
+      expect(names(completions)).toEqual(['one', 'two']);
+    });
+
+    test('works next to a nested template and a commented-out closing tag', async () => {
+      const code = `${demo}
+export const Row = <template>
+  <table><template id="row"><tr></tr></template></table>
+  {{!-- </template> --}}
+  <p>after</p>
+
+  <Demo @foo="</template" @%
+</template>;
+`;
+      const completions = await requestCompletion(
+        'ts-template-imports-app/src/index.gts',
+        'glimmer-ts',
+        code,
+      );
+      expect(names(completions)).toEqual(expect.arrayContaining(['foo', 'name']));
+    });
+  });
+
+  describe('where a name or a value is still to be typed', () => {
+    const demo = stripIndent`
+      import Component from '@glimmer/component';
+
+      interface DemoSignature {
+        Args: {
+          name?: 'one' | 'two';
+          foo: string;
+        };
+      }
+
+      export default class Demo extends Component<DemoSignature> {
+        first = { inner: 1 };
+        second = 'two';
+
+        <template>
+          BODY
+        </template>
+      }
+    `;
+
+    const names = (completions: Array<{ name: string }> | undefined): string[] =>
+      (completions ?? []).map((completion) => completion.name).sort();
+
+    const complete = async (body: string): Promise<string[]> =>
+      names(
+        await requestCompletion(
+          'ts-template-imports-app/src/index.gts',
+          'glimmer-ts',
+          demo.replace('BODY', body),
+        ),
+      );
+
+    test('offers members after `this.` in a mustache that is not closed', async () => {
+      expect(await complete('{{this.%')).toEqual(
+        expect.arrayContaining(['args', 'first', 'second']),
+      );
+    });
+
+    test('offers members after `this.` in a mustache that is closed', async () => {
+      expect(await complete('<p>{{this.%}}</p>')).toEqual(
+        expect.arrayContaining(['args', 'first', 'second']),
+      );
+    });
+
+    test('offers members after `this.` in the middle of a template', async () => {
+      expect(await complete('{{this.%\n<p>more</p>\n{{this.second}}')).toEqual(
+        expect.arrayContaining(['args', 'first', 'second']),
+      );
+    });
+
+    test('offers members after a longer path', async () => {
+      expect(await complete('{{this.first.%')).toEqual(['inner']);
+    });
+
+    test('offers args after `@`', async () => {
+      expect(await complete('{{@%')).toEqual(['foo', 'name']);
+    });
+
+    test('offers members after `this.` in an arg value', async () => {
+      expect(await complete('<Demo @foo={{this.%')).toEqual(
+        expect.arrayContaining(['args', 'first', 'second']),
+      );
+    });
+
+    test('offers members after `this.` in an arg value of a tag that is closed', async () => {
+      expect(await complete('<Demo @foo={{this.% />')).toEqual(
+        expect.arrayContaining(['args', 'first', 'second']),
+      );
+    });
+
+    test('offers members after `this.` in a helper call', async () => {
+      expect(await complete('{{if this.%')).toEqual(
+        expect.arrayContaining(['args', 'first', 'second']),
+      );
+    });
+
+    test('offers members after `this.` in a subexpression', async () => {
+      expect(await complete('{{if (if this.%')).toEqual(
+        expect.arrayContaining(['args', 'first', 'second']),
+      );
+    });
+
+    test('offers members after `this.` in a block', async () => {
+      expect(await complete('{{#if this.%')).toEqual(
+        expect.arrayContaining(['args', 'first', 'second']),
+      );
+    });
+
+    test('offers members after `this.` next to an empty mustache and a `<`', async () => {
+      expect(await complete('<p>{{</p>\n<p>a <</p>\n{{this.%')).toEqual(
+        expect.arrayContaining(['args', 'first', 'second']),
+      );
+    });
+  });
+
   test('member completions in script portion while file has a content-tag parse error', async () => {
     // Regression test: asking for member completions right after typing `.`
     // means the file is momentarily invalid — content-tag/swc fails to parse

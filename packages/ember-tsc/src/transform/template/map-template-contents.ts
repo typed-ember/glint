@@ -1,11 +1,13 @@
 import { AST, preprocess } from '@glimmer/syntax';
 import { CodeInformation } from '@volar/language-server/node.js';
+import { findRepairs } from 'glimmerust';
 import { assert } from '../util.js';
 import { codeFeatures } from './code-features.js';
 import GlimmerASTMappingTree, {
   MappingSource,
   TemplateEmbedding,
 } from './glimmer-ast-mapping-tree.js';
+import { repairTemplate } from './template-repairs.js';
 import { Directive, DirectiveKind, Range } from './transformed-module.js';
 
 /**
@@ -23,6 +25,14 @@ export class Identifier {
 }
 
 export type Mapper = {
+  /**
+   * The template text that the AST's positions refer to. This is the template
+   * itself, or the repaired text when parts of the template that were left
+   * open have been closed. Search this text, not the template, for anything
+   * located by an AST position.
+   */
+  templateText: string;
+
   /**
    * Given a @glimmer/syntax AST node, returns the corresponding start
    * and end offsets of that node in the original source.
@@ -58,6 +68,13 @@ export type Mapper = {
    * Records an error at the given location.
    */
   error: (message: string, location: Range) => void;
+
+  /**
+   * Whether the given range of `templateText` is a placeholder, which is a
+   * name that a repair inserted where one was not typed yet, as after the
+   * dot of `{{this.`.
+   */
+  isPlaceholder: (range: Range) => boolean;
 
   /** Emit a newline in the transformed source */
   newline(): void;
@@ -200,6 +217,38 @@ export function mapTemplateContents(
     errors.push({ message, location });
   }
 
+  // A template that is being typed often has a tag, an attribute value or a
+  // mustache left open, such as `<Demo @foo="x" @na`. @glimmer/syntax either
+  // rejects that, or silently drops the open tag. Either way nothing is
+  // emitted for it, so completions inside it would not work. Closing what is
+  // open and parsing again gives an AST to emit from.
+  //
+  // Each repair then replaces the error from the first parse. @glimmer/syntax
+  // reports that error where it first notices something is wrong, which is
+  // often the next tag. A repair's error covers the part that was left open.
+  //
+  // Offsets in that AST are offsets in the repaired text. Everything below
+  // works with those, and `toOriginal` converts each range that is recorded
+  // back to an offset in `template`.
+  let toOriginal = (range: Range): Range => range;
+  let isPlaceholder = (_range: Range): boolean => false;
+  let templateText = template;
+  if (!ast || !isComplete(template)) {
+    let repairs = findRepairs(template);
+    let repaired = repairTemplate(template, repairs, embeddingSyntax.prefix.length);
+    if (repairs.length && isComplete(repaired.text)) {
+      ast = preprocess(repaired.text);
+      templateText = repaired.text;
+      errors = repaired.errors;
+      lineOffsets = calculateLineOffsets(repaired.text, embeddingSyntax.prefix.length);
+      toOriginal = ({ start, end }) => ({
+        start: repaired.toOriginalOffset(start),
+        end: repaired.toOriginalOffset(end),
+      });
+      isPlaceholder = repaired.isPlaceholder;
+    }
+  }
+
   let segmentsStack: string[][] = [[]];
   let mappingsStack: GlimmerASTMappingTree[][] = [[]];
   let indent = '';
@@ -219,6 +268,8 @@ export function mapTemplateContents(
     codeFeaturesForNode?: CodeInformation,
     wideVerification = false,
   ): void => {
+    let placeholder = isPlaceholder(hbsRange);
+    hbsRange = toOriginal(hbsRange);
     let start = offset;
     let mappings: GlimmerASTMappingTree[] = [];
     let segments: string[] = [];
@@ -257,6 +308,7 @@ export function mapTemplateContents(
             hbsRange,
           ),
           wideVerification,
+          placeholder,
         ),
       );
       segmentsStack[0].push(...segments);
@@ -328,6 +380,7 @@ export function mapTemplateContents(
   }
 
   let mapper: Mapper = {
+    templateText,
     indent() {
       indent += '  ';
     },
@@ -353,7 +406,20 @@ export function mapTemplateContents(
     identifier(value: string, hbsOffset: number, hbsLength = value.length) {
       let hbsRange = { start: hbsOffset, end: hbsOffset + hbsLength };
       let source = new Identifier(value);
+      // A placeholder is emitted like any other name, so TypeScript offers
+      // completions at it. The repair already reports that the name is
+      // missing, so TypeScript's error for the placeholder is turned off. The
+      // placeholder is on a line of its own so that nothing else is.
+      let placeholder = isPlaceholder(hbsRange);
+      if (placeholder) {
+        mapper.newline();
+        mapper.text('// @ts-ignore');
+        mapper.newline();
+      }
       captureMapping(hbsRange, source, true, () => mapper.text(value));
+      if (placeholder) {
+        mapper.newline();
+      }
     },
     forNode(
       node: AST.Node,
@@ -391,8 +457,10 @@ export function mapTemplateContents(
     },
 
     error(message: string, location: Range) {
-      errors.push({ message, location });
+      errors.push({ message, location: toOriginal(location) });
     },
+
+    isPlaceholder: (range) => isPlaceholder(range),
 
     directive(
       kind: DirectiveKind,
@@ -403,8 +471,8 @@ export function mapTemplateContents(
       const directive: LocalDirective = {
         kind,
         commentNode,
-        location,
-        areaOfEffect,
+        location: toOriginal(location),
+        areaOfEffect: toOriginal(areaOfEffect),
         errorCount: 0,
       };
 
@@ -452,9 +520,11 @@ export function mapTemplateContents(
 
     rangeForNode: buildRangeForNode(lineOffsets),
 
+    // Like `lineOffsets`, this is in the text that was parsed, which starts
+    // after the embedding prefix.
     rangeForLine: (line: number): Range => ({
       start: lineOffsets[line],
-      end: lineOffsets[line + 1] ?? template.length,
+      end: lineOffsets[line + 1] ?? embeddingSyntax.prefix.length + templateText.length,
     }),
   };
 
@@ -480,6 +550,29 @@ export function mapTemplateContents(
 
 const LEADING_WHITESPACE = /^\s+/;
 const TRAILING_WHITESPACE = /\s+$/;
+
+/**
+ * Whether `template` parses, with nothing left open at its end. @glimmer/syntax
+ * silently drops something still open at the end, such as `<Demo @na`, so the
+ * last top-level node must reach the end of the template. This parses in
+ * `codemod` mode, which keeps all whitespace, so a valid template always
+ * passes.
+ */
+function isComplete(template: string): boolean {
+  let ast;
+  try {
+    ast = preprocess(template, { mode: 'codemod' });
+  } catch {
+    return false;
+  }
+  let last = ast.body.at(-1);
+  if (!last) {
+    return template.length === 0;
+  }
+  let end = last.loc.endPosition;
+  let templateEnd = ast.loc.endPosition;
+  return end.line === templateEnd.line && end.column === templateEnd.column;
+}
 
 function calculateLineOffsets(template: string, contentOffset: number): Array<number> {
   let lines = template.split('\n');

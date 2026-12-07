@@ -230,11 +230,8 @@ describe('ember-tsc surfaces handlebars parse errors', () => {
     const diagnostic = stripAnsi(result.all ?? '').trimEnd();
 
     expect(result.exitCode, `output:\n${result.all}`).not.toBe(0);
-    expect(diagnostic).toMatchInlineSnapshot(`
-      "src/_broken_handlebars.gts(5,42): error TS0: Parse error on line 4:
-      ...}    <div></div>  
-      ---------------------^
-      Expecting 'OPEN_INVERSE_CHAIN', 'INVERSE', 'OPEN_ENDBLOCK', got 'EOF'"
-    `);
+    expect(diagnostic).toMatchInlineSnapshot(
+      `"src/_broken_handlebars.gts(5,34): error TS0: The \`let\` block is not closed"`,
+    );
   });
 });

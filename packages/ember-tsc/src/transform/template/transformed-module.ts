@@ -415,6 +415,17 @@ export default class TransformedModule {
             pushWide(hbsStart, hbsLength, tsStart, tsLength, mapping.codeInformation);
           }
         }
+      } else if (mapping.placeholder) {
+        // The name was not typed, so its source span is empty. Mapping that
+        // point to the whole generated name sends a completion request there
+        // to the start of the name.
+        codeMappings.push({
+          sourceOffsets: [hbsStart],
+          generatedOffsets: [tsStart],
+          lengths: [0],
+          generatedLengths: [tsLength],
+          data: { ...mapping.codeInformation, verification: false },
+        });
       } else {
         if (hbsLength === tsLength) {
           push(hbsStart, tsStart, hbsLength, mapping.codeInformation);

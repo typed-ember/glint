@@ -66,6 +66,13 @@ export default class GlimmerASTMappingTree {
      * a missing-positional-arg error lands — map back to the template (#1168).
      */
     public wideVerification: boolean = false,
+    /**
+     * Whether this is a placeholder, which is a name that a repair inserted
+     * where one was not typed yet, as after the dot of `{{this.`. Its source
+     * span is empty. `toVolarMappings` maps that point to the generated name,
+     * so completions asked for there are completions for the name.
+     */
+    public placeholder: boolean = false,
   ) {
     children.forEach((child) => (child.parent = this));
   }

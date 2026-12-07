@@ -280,6 +280,7 @@ describe('Transform: rewriteModule', () => {
         "import Component from '@glimmer/component';
         export default class MyComponent extends Component {
           static { ({} as typeof import("@glint/ember-tsc/-private/dsl")).templateForBackingValue(this, function(__glintRef__, __glintDSL__: typeof import("@glint/ember-tsc/-private/dsl")) {
+        __glintDSL__.emitContent(__glintDSL__.resolveOrReturn(hello)());
         __glintRef__; __glintDSL__;
         }) }
         }"
@@ -411,6 +412,49 @@ describe('Transform: rewriteModule', () => {
       });
     });
 
+    test('with an attribute value left open, keeps TS diagnostics on', () => {
+      let script = {
+        filename: 'test.gts',
+        contents: [
+          `const a: number = 'not a number';`,
+          `export const T = <template><div class="x</template>;`,
+        ].join('\n'),
+      };
+
+      let transformedModule = rewriteModule(ts, { script }, env);
+
+      // The template was found, so its error is the one Glint reports, and it
+      // is not a content-tag error that would turn off TS's diagnostics.
+      let errors = transformedModule?.errors ?? [];
+      expect(errors.map((error) => error.isContentTagError ?? false)).toEqual([false]);
+      let verified = transformedModule!
+        .toVolarMappings()
+        .some((mapping) => mapping.data.verification);
+      expect(verified).toBe(true);
+    });
+
+    test('with an attribute value left open before another template', () => {
+      let script = {
+        filename: 'test.gts',
+        contents: [
+          `export const A = <template><div class="x`,
+          `</template>;`,
+          `const s = "y";`,
+          `export const B = <template>{{s}}</template>;`,
+        ].join('\n'),
+      };
+
+      let transformedModule = rewriteModule(ts, { script }, env);
+
+      // The open quote does not run on to the quote in `"y"`, so the first
+      // template ends at its own closing tag and the second is still found.
+      expect(transformedModule?.transformedContents).not.toContain('<template>');
+      expect(transformedModule?.transformedContents).toContain('const s = "y";');
+      let errors = transformedModule?.errors ?? [];
+      expect(errors.map((error) => error.message)).toEqual(['This attribute value is not closed']);
+      expect(errors[0]?.isContentTagError ?? false).toBe(false);
+    });
+
     test('with a missing closing tag before another template', () => {
       let contents = stripIndent`
         import Component from '@glimmer/component';
@@ -513,6 +557,199 @@ describe('Transform: rewriteModule', () => {
       expect(transformedModule?.transformedContents).not.toContain('</template>');
       expect(transformedModule?.transformedContents).toContain('export const after = 1;');
       expect(transformedModule?.errors.every((error) => !error.isContentTagError)).toBe(true);
+    });
+
+    describe('with a tag that is being typed', () => {
+      // No mapping may start or end inside the closing tag. One that does gives
+      // the closing tag the colours of the template. Mappings for the script
+      // after the closing tag are skipped.
+      const expectNothingMappedOnto = (contents: string, closingTag: string): void => {
+        let start = contents.indexOf('<template>') + '<template>'.length;
+        let end = contents.lastIndexOf(closingTag);
+        let transformedModule = rewriteModule(
+          ts,
+          { script: { filename: 'test.gts', contents } },
+          env,
+        );
+        let mappings = transformedModule?.toVolarMappings() ?? [];
+        expect(mappings.length).toBeGreaterThan(0);
+        for (let mapping of mappings) {
+          for (let [index, offset] of mapping.sourceOffsets.entries()) {
+            if (offset < start || offset >= end + closingTag.length) continue;
+            expect(offset + (mapping.lengths[index] ?? 0)).toBeLessThanOrEqual(end);
+          }
+        }
+      };
+
+      test('reports the error on the tag that is not closed', () => {
+        let contents = stripIndent`
+          export const Row = <template>
+            <Demo @na
+            <p>more</p>
+          </template>;
+        `;
+
+        let transformedModule = rewriteModule(
+          ts,
+          { script: { filename: 'test.gts', contents } },
+          env,
+        );
+
+        let errors = transformedModule?.errors ?? [];
+        expect(errors.map((error) => error.message)).toEqual(['The `Demo` tag is not closed']);
+        let [{ location }] = errors;
+        expect(contents.slice(location.start, location.end)).toBe('<Demo @na');
+      });
+
+      test('with an element whose end tag is missing, emits what follows it', () => {
+        let contents = stripIndent`
+          export const Row = <template>
+            <Demo @name="" />
+
+            <p>
+
+            <p>after</p>
+          </template>;
+        `;
+
+        let transformedModule = rewriteModule(
+          ts,
+          { script: { filename: 'test.gts', contents } },
+          env,
+        );
+
+        let errors = transformedModule?.errors ?? [];
+        expect(errors.map((error) => error.message)).toEqual(['The `p` element is not closed']);
+        let [{ location }] = errors;
+        expect(location.start).toBe(contents.indexOf('<p>'));
+        expect(contents.slice(location.start, location.end)).toBe('<p>');
+        expect(transformedModule?.transformedContents).toContain('emitComponent');
+        expect(transformedModule?.transformedContents).toContain('"p"');
+        expect(transformedModule?.transformedContents).not.toContain('</template>');
+      });
+
+      test('with a block whose closing mustache is missing, emits what is inside it', () => {
+        let contents = stripIndent`
+          export const Row = <template>
+            {{#if true}}
+              <Demo @name="" />
+            <p>after</p>
+          </template>;
+        `;
+
+        let transformedModule = rewriteModule(
+          ts,
+          { script: { filename: 'test.gts', contents } },
+          env,
+        );
+
+        let errors = transformedModule?.errors ?? [];
+        expect(errors.map((error) => error.message)).toEqual(['The `if` block is not closed']);
+        let [{ location }] = errors;
+        expect(contents.slice(location.start, location.end)).toBe('{{#if true}}');
+        expect(transformedModule?.transformedContents).toContain('emitComponent');
+        expect(transformedModule?.transformedContents).toContain('"p"');
+        expect(transformedModule?.transformedContents).not.toContain('</template>');
+      });
+
+      test('with several parts left open, reports each one', () => {
+        let contents = stripIndent`
+          export const Row = <template>
+            {{#if}}
+
+            {{thing
+
+            <Demo @name=""
+
+            <Demo @name={{@name />
+
+            <p>
+
+            <p>after</p>
+          </template>;
+        `;
+
+        let transformedModule = rewriteModule(
+          ts,
+          { script: { filename: 'test.gts', contents } },
+          env,
+        );
+
+        let errors = transformedModule?.errors ?? [];
+        expect(
+          errors.map((error) => contents.slice(error.location.start, error.location.end)),
+        ).toEqual(['{{thing', '<Demo @name=""', '{{@name', '<p>', '{{#if}}', 'if']);
+        expect(transformedModule?.transformedContents).toContain('"p"');
+        expect(transformedModule?.transformedContents).not.toContain('</template>');
+      });
+
+      test('after a repair, maps names in later expressions to where they are', () => {
+        let contents = stripIndent`
+          export const Row = <template>
+            <Demo @name=""
+
+            <Demo @name={{@name}} @foo={{this.foo.bar}} />
+          </template>;
+        `;
+
+        let transformedModule = rewriteModule(
+          ts,
+          { script: { filename: 'test.gts', contents } },
+          env,
+        );
+
+        // Each name is found by searching the template text from an AST
+        // position, which is in the repaired text.
+        let generated = transformedModule?.transformedContents ?? '';
+        let mappings = transformedModule?.toVolarMappings() ?? [];
+        let sourceOf = (generatedOffset: number): string | undefined => {
+          for (let mapping of mappings) {
+            for (let [index, offset] of mapping.generatedOffsets.entries()) {
+              let length = mapping.lengths[index] ?? 0;
+              if (length > 0 && offset === generatedOffset) {
+                let start = mapping.sourceOffsets[index] ?? 0;
+                return `${start}:${contents.slice(start, start + length)}`;
+              }
+            }
+          }
+        };
+        let arg = generated.indexOf('__glintRef__.args.name') + '__glintRef__.args.'.length;
+        let bar = generated.indexOf('?.bar') + '?.'.length;
+        expect(sourceOf(arg)).toBe(`${contents.indexOf('{{@name}}') + 3}:name`);
+        expect(sourceOf(bar)).toBe(`${contents.indexOf('bar}}')}:bar`);
+      });
+
+      test('in the middle of a template, emits what follows it', () => {
+        let contents = stripIndent`
+          export const Row = <template>
+            <Demo @na
+            <p>more</p>
+          </template>;
+        `;
+
+        let transformedModule = rewriteModule(
+          ts,
+          { script: { filename: 'test.gts', contents } },
+          env,
+        );
+
+        expect(transformedModule?.transformedContents).toContain('Demo');
+        expect(transformedModule?.transformedContents).toContain('"p"');
+        expect(transformedModule?.transformedContents).not.toContain('</template>');
+      });
+
+      for (let [name, typed] of [
+        ['at the end of a template', '<Demo @na'],
+        ['with an unclosed attribute value', '<Demo @name="on'],
+        ['with an unclosed mustache', '<p>{{this.na</p>'],
+        ['with an element whose end tag is missing', '<p>after'],
+        ['with a block whose closing mustache is missing', '{{#if true}}after'],
+      ]) {
+        test(`maps nothing onto the closing tag ${name}`, () => {
+          let contents = `export const Row = <template>\n  ${typed}\n</template>;\n`;
+          expectNothingMappedOnto(contents, '</template>');
+        });
+      }
     });
 
     test('with a closing tag in a Glimmer comment', () => {
