@@ -74,11 +74,10 @@ describe('ember-tsc surfaces content-tag parse errors', () => {
     //    7 │ }
     //      ╰────
     // The diagnostic should report a single line/column, matching the
-    // location TypeScript itself emits in the header. content-tag's
-    // parser sees `}` (line 7) as the first non-template token after
-    // the unclosed `<template>` and reports the error there.
+    // location TypeScript itself emits in the header. The closing tag is
+    // missing, so the error is on the `<template>` that is not closed.
     expect(diagnostic).toMatchInlineSnapshot(
-      `"src/_broken_template.gts(7,1): error TS0: Unexpected token \`<lexing error>\`. Expected content tag"`,
+      `"src/_broken_template.gts(4,3): error TS0: The closing \`</template>\` tag is missing"`,
     );
   });
 
@@ -123,13 +122,13 @@ describe('ember-tsc surfaces content-tag parse errors', () => {
     // the *original* .gts text, so TS prints the actual offending line and
     // a caret pointing at the bad column.
     expect(block).toMatchInlineSnapshot(`
-      "src/_broken_template_pretty.gts:7:1 - error TS0: Unexpected token \`<lexing error>\`. Expected content tag
+      "src/_broken_template_pretty.gts:4:3 - error TS0: The closing \`</template>\` tag is missing
 
-      7 }
-        ~
+      4   <template>
+          ~~~~~~~~~~
 
 
-      Found 1 error in src/_broken_template_pretty.gts:7"
+      Found 1 error in src/_broken_template_pretty.gts:4"
     `);
   });
 
@@ -144,9 +143,9 @@ describe('ember-tsc surfaces content-tag parse errors', () => {
   //      of the line of the broken tag, so a 1-char-wide diagnostic
   //      starting there would land on the trailing `\n` and TS would
   //      render the empty line below the broken tag.
-  // After the fix the diagnostic should sit on the line of the broken
-  // closing tag itself, regardless of surrounding blank lines.
-  test('reports the line of the broken closing tag even with a blank line before it', async () => {
+  // The diagnostic now sits on the `<template>` whose closing tag is
+  // missing, and must still land on that line, not on a blank one.
+  test('reports the line of the unclosed template even with a blank line before it', async () => {
     const target = resolve(SRC_DIR, '_broken_template_blank.gts');
     targets.push(target);
     writeFileSync(
@@ -172,13 +171,13 @@ describe('ember-tsc surfaces content-tag parse errors', () => {
     const block = stripAnsi(result.all ?? '').trimEnd();
 
     expect(block).toMatchInlineSnapshot(`
-      "src/_broken_template_blank.gts:5:9 - error TS0: Unexpected eof
+      "src/_broken_template_blank.gts:2:1 - error TS0: The closing \`</template>\` tag is missing
 
-      5 </templat
-                ~
+      2 <template>
+        ~~~~~~~~~~
 
 
-      Found 1 error in src/_broken_template_blank.gts:5"
+      Found 1 error in src/_broken_template_blank.gts:2"
     `);
   });
 });

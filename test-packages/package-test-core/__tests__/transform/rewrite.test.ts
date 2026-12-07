@@ -302,8 +302,8 @@ describe('Transform: rewriteModule', () => {
       let transformedModule = rewriteModule(ts, { script }, env);
 
       // Exactly one error — the content-tag parse failure — is reported on the
-      // transformed module. The Volar `g-compiler-errors` language service
-      // plugin reads from this array to surface the error as a diagnostic.
+      // transformed module. The TS plugin reads from this array to surface
+      // the error as a diagnostic.
       expect(transformedModule?.errors.length).toBe(1);
       expect(transformedModule?.errors[0]?.isContentTagError).toBe(true);
 
@@ -324,6 +324,212 @@ describe('Transform: rewriteModule', () => {
         expect(mapping.data.verification).toBe(false);
         expect(mapping.data.completion).toBe(true);
       }
+    });
+
+    describe('with a syntax error outside the templates', () => {
+      let script = {
+        filename: 'test.gts',
+        contents: stripIndent`
+          import Component from '@glimmer/component';
+          export default class MyComponent extends Component {
+            <template>{{this.name}}</template>
+          }
+          const a =;
+          export const Other = <template>other</template>;
+        `,
+      };
+
+      test('still transforms the templates and leaves the error to TS', () => {
+        let transformedModule = rewriteModule(ts, { script }, env);
+
+        // content-tag found both templates without parsing the file, so they
+        // are transformed and no `<template>` is left for TS to misread.
+        expect(transformedModule?.transformedContents).not.toContain('<template>');
+        expect(transformedModule?.transformedContents).toContain('templateForBackingValue');
+        expect(transformedModule?.transformedContents).toContain('const a =;');
+
+        // TS reports the syntax error itself, so Glint adds none, and TS's
+        // diagnostics stay on.
+        expect(transformedModule?.errors).toEqual([]);
+        let verified = transformedModule!
+          .toVolarMappings()
+          .some((mapping) => mapping.data.verification);
+        expect(verified).toBe(true);
+      });
+
+      test("reports content-tag's error when a template was not found", () => {
+        let transformedModule = rewriteModule(
+          ts,
+          {
+            script: {
+              filename: 'test.gts',
+              contents: `${script.contents}\nexport const Broken = <template>no closing tag`,
+            },
+          },
+          env,
+        );
+
+        // Only the missing closing tag is reported, on its opening tag. The
+        // syntax error before it is left out, and so is the template's text,
+        // which is read as code.
+        let errors = transformedModule?.errors ?? [];
+        expect(errors.map((error) => error.message)).toEqual([
+          'The closing `</template>` tag is missing',
+        ]);
+        expect(errors[0]?.isContentTagError).toBe(true);
+        let { start, end } = errors[0]!.location;
+        expect(
+          `${script.contents}\nexport const Broken = <template>no closing tag`.slice(start, end),
+        ).toBe('<template>');
+        for (const mapping of transformedModule!.toVolarMappings()) {
+          expect(mapping.data.verification).toBe(false);
+        }
+      });
+
+      test('keeps TS diagnostics on when a template tag text is in a string or comment', () => {
+        let transformedModule = rewriteModule(
+          ts,
+          {
+            script: {
+              filename: 'test.gts',
+              contents: [
+                `const closing = '</template>';`,
+                `// a <template> in a comment`,
+                `const a =;`,
+                `export const T = <template>hi</template>;`,
+              ].join('\n'),
+            },
+          },
+          env,
+        );
+
+        expect(transformedModule?.errors).toEqual([]);
+        let verified = transformedModule!
+          .toVolarMappings()
+          .some((mapping) => mapping.data.verification);
+        expect(verified).toBe(true);
+      });
+    });
+
+    test('with a missing closing tag before another template', () => {
+      let contents = stripIndent`
+        import Component from '@glimmer/component';
+        export default class Demo extends Component {
+          <template>{{this.args.name}}
+        }
+        export const Row = <template>
+          <table><template id="row"><tr></tr></template></table>
+          <p>after</p>
+        </template>;
+      `;
+
+      let transformedModule = rewriteModule(
+        ts,
+        { script: { filename: 'test.gts', contents } },
+        env,
+      );
+
+      // The class's template has no closing tag, so it ends at the first
+      // `</template>` inside `Row`, and the rest of `Row` is left as
+      // script. That is reported as the missing closing tag, on the opening
+      // tag, and not as type errors in the leftover markup.
+      let errors = transformedModule?.errors ?? [];
+      expect(errors.map((error) => [error.message, error.isContentTagError])).toEqual([
+        ['The closing `</template>` tag is missing', true],
+      ]);
+      let [{ location }] = errors;
+      expect(location.start).toBe(contents.indexOf('<template>'));
+      expect(contents.slice(location.start, location.end)).toBe('<template>');
+      for (let mapping of transformedModule!.toVolarMappings()) {
+        expect(mapping.data.verification).toBe(false);
+      }
+    });
+
+    test('with a missing closing tag before a template with an unclosed mustache', () => {
+      let contents = stripIndent`
+        import Component from '@glimmer/component';
+        export default class Demo extends Component {
+          <template>{{this.args.name}}
+        }
+        export const Row = <template>
+          <Demo @name={{@name />
+          <p>after</p>
+        </template>;
+      `;
+
+      let transformedModule = rewriteModule(
+        ts,
+        { script: { filename: 'test.gts', contents } },
+        env,
+      );
+
+      // The unclosed mustache is in the next template, which the scan for the
+      // class's template only reached because its closing tag is missing.
+      let errors = transformedModule?.errors ?? [];
+      expect(errors.map((error) => error.message)).toEqual([
+        'The closing `</template>` tag is missing',
+      ]);
+      expect(errors[0]?.location.start).toBe(contents.indexOf('<template>'));
+    });
+
+    test('with a nested <template> element', () => {
+      let script = {
+        filename: 'test.gts',
+        contents: stripIndent`
+          import Component from '@glimmer/component';
+          export default class MyComponent extends Component {
+            <template>
+              <table><template id="row"><tr></tr></template></table>
+              <p>after</p>
+            </template>
+          }
+        `,
+      };
+
+      let transformedModule = rewriteModule(ts, { script }, env);
+
+      expect(transformedModule?.errors).toEqual([]);
+      expect(transformedModule?.transformedContents).not.toContain('</template>');
+      expect(transformedModule?.transformedContents).toContain('"p"');
+    });
+
+    test('with an unclosed element next to a nested <template>', () => {
+      let script = {
+        filename: 'test.gts',
+        contents: stripIndent`
+          export const Row = <template>
+            <table><template id="row"><tr></tr></template></table>
+            <p>
+          </template>;
+          export const after = 1;
+        `,
+      };
+
+      let transformedModule = rewriteModule(ts, { script }, env);
+
+      // The unclosed \`<p>\` is a Glimmer error inside the template, but it does
+      // not change where the template ends, so no \`</template>\` or JS after it
+      // is read as part of the template.
+      expect(transformedModule?.transformedContents).not.toContain('</template>');
+      expect(transformedModule?.transformedContents).toContain('export const after = 1;');
+      expect(transformedModule?.errors.every((error) => !error.isContentTagError)).toBe(true);
+    });
+
+    test('with a closing tag in a Glimmer comment', () => {
+      let script = {
+        filename: 'test.gts',
+        contents: stripIndent`
+          export const T = <template>
+            {{!-- </template> --}}
+            <p>after</p>
+          </template>;
+        `,
+      };
+
+      let transformedModule = rewriteModule(ts, { script }, env);
+
+      expect(transformedModule?.errors).toEqual([]);
+      expect(transformedModule?.transformedContents).toContain('"p"');
     });
   });
 
