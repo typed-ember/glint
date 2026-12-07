@@ -17,6 +17,7 @@ import * as path from 'node:path';
 // `require`, which resolves to the package's CommonJS build.
 import type * as ReactiveVscode from 'reactive-vscode' with { 'resolution-mode': 'import' };
 import * as vscode from 'vscode';
+import { activateSuggestAfterQuotes } from './suggest-after-quotes';
 
 const {
   defineExtension,
@@ -311,6 +312,7 @@ export const { activate, deactivate } = defineExtension(() => {
 
       if (client) {
         activateAutoInsertion(languageIds, client);
+        context.subscriptions.push(activateSuggestAfterQuotes(languageIds));
         activateDocumentDropEdit(languageIds, client);
       }
     },
