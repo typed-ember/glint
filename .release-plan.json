@@ -2,21 +2,8 @@
   "solution": {
     "@glint/ember-tsc": {
       "impact": "patch",
-      "oldVersion": "1.14.4",
-      "newVersion": "1.14.5",
-      "tagName": "latest",
-      "constraints": [
-        {
-          "impact": "patch",
-          "reason": "Has dependency `workspace:*` on @glint/template"
-        }
-      ],
-      "pkgJSONPath": "./packages/ember-tsc/package.json"
-    },
-    "@glint/template": {
-      "impact": "patch",
-      "oldVersion": "1.11.1",
-      "newVersion": "1.11.2",
+      "oldVersion": "1.14.5",
+      "newVersion": "1.14.6",
       "tagName": "latest",
       "constraints": [
         {
@@ -24,12 +11,15 @@
           "reason": "Appears in changelog section :bug: Bug Fix"
         }
       ],
-      "pkgJSONPath": "./packages/template/package.json"
+      "pkgJSONPath": "./packages/ember-tsc/package.json"
+    },
+    "@glint/template": {
+      "oldVersion": "1.11.2"
     },
     "@glint/tsserver-plugin": {
       "impact": "patch",
-      "oldVersion": "2.7.17",
-      "newVersion": "2.7.18",
+      "oldVersion": "2.7.18",
+      "newVersion": "2.7.19",
       "tagName": "latest",
       "constraints": [
         {
@@ -43,5 +33,5 @@
       "oldVersion": "2.0.1"
     }
   },
-  "description": "## Release (2026-12-04)\n\n* @glint/ember-tsc 1.14.5 (patch)\n* @glint/template 1.11.2 (patch)\n* @glint/tsserver-plugin 2.7.18 (patch)\n\n#### :bug: Bug Fix\n* `@glint/template`\n  * [#1280](https://github.com/typed-ember/glint/pull/1280) Allow omitting optional positional args before named args ([@aklkv](https://github.com/aklkv))\n\n#### :house: Internal\n* [#1282](https://github.com/typed-ember/glint/pull/1282) List the parity test's corpus from git ([@aklkv](https://github.com/aklkv))\n\n#### Committers: 1\n- Alexey Kulakov ([@aklkv](https://github.com/aklkv))\n"
+  "description": "## Release (2026-12-10)\n\n* @glint/ember-tsc 1.14.6 (patch)\n* @glint/tsserver-plugin 2.7.19 (patch)\n\n#### :bug: Bug Fix\n* `@glint/ember-tsc`\n  * [#1287](https://github.com/typed-ember/glint/pull/1287) Do not declare an unread __glintY__ binding ([@NullVoxPopuli-ai-agent](https://github.com/NullVoxPopuli-ai-agent))\n\n#### Committers: 1\n- @NullVoxPopuli's reduced-access machine account for AI usage ([@NullVoxPopuli-ai-agent](https://github.com/NullVoxPopuli-ai-agent))\n"
 }
