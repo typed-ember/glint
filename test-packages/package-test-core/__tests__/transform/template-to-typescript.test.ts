@@ -189,7 +189,7 @@ describe('Transform: rewriteTemplate', () => {
             {
             const [Bound] = __glintY__.blockParams["default"];
             {
-            const __glintY__ = __glintDSL__.emitComponent(__glintDSL__.resolve(Consumer)({ 
+            __glintDSL__.emitComponent(__glintDSL__.resolve(Consumer)({ 
             bound: (Bound as import("@glint/template").InferenceInertInvokable), 
             direct: Inner, ...__glintDSL__.NamedArgsMarker }));
             }
@@ -223,7 +223,7 @@ describe('Transform: rewriteTemplate', () => {
           {
           const [Bound] = __glintY__.blockParams["default"];
           {
-          const __glintY__ = __glintDSL__.emitComponent(__glintDSL__.resolve(Consumer)({ 
+          __glintDSL__.emitComponent(__glintDSL__.resolve(Consumer)({ 
           bound: Bound, ...__glintDSL__.NamedArgsMarker }));
           }
           }
@@ -253,7 +253,7 @@ describe('Transform: rewriteTemplate', () => {
             {
             const [Bound] = __glintY__.blockParams["default"];
             {
-            const __glintY__ = __glintDSL__.emitComponent(__glintDSL__.resolve(Consumer)({ 
+            __glintDSL__.emitComponent(__glintDSL__.resolve(Consumer)({ 
             bound: Bound, ...__glintDSL__.NamedArgsMarker }));
             }
             }
@@ -921,7 +921,7 @@ describe('Transform: rewriteTemplate', () => {
 
           expect(templateBody(template, { globals: [] })).toMatchInlineSnapshot(`
             "{
-            const __glintY__ = __glintDSL__.emitComponent(__glintDSL__.resolve(Foo)({ 
+            __glintDSL__.emitComponent(__glintDSL__.resolve(Foo)({ 
             bar: __glintDSL__.resolve(helper)({ param: true , ...__glintDSL__.NamedArgsMarker }), ...__glintDSL__.NamedArgsMarker }));
             }"
           `);
@@ -973,7 +973,7 @@ describe('Transform: rewriteTemplate', () => {
 
             expect(templateBody(template, { globals: [] })).toMatchInlineSnapshot(`
               "{
-              const __glintY__ = __glintDSL__.emitComponent(__glintDSL__.resolve(Greet)({ 
+              __glintDSL__.emitComponent(__glintDSL__.resolve(Greet)({ 
               message: __glintRef__.args.arg, ...__glintDSL__.NamedArgsMarker }));
               }"
             `);
@@ -984,7 +984,7 @@ describe('Transform: rewriteTemplate', () => {
 
             expect(templateBody(template, { globals: ['foo'] })).toMatchInlineSnapshot(`
               "{
-              const __glintY__ = __glintDSL__.emitComponent(__glintDSL__.resolve(Greet)({ 
+              __glintDSL__.emitComponent(__glintDSL__.resolve(Greet)({ 
               message: __glintDSL__.resolveOrReturn(__glintDSL__.Globals.foo)(), ...__glintDSL__.NamedArgsMarker }));
               }"
             `);
@@ -995,7 +995,7 @@ describe('Transform: rewriteTemplate', () => {
 
             expect(templateBody(template, { globals: [] })).toMatchInlineSnapshot(`
               "{
-              const __glintY__ = __glintDSL__.emitComponent(__glintDSL__.resolve(Greet)({ 
+              __glintDSL__.emitComponent(__glintDSL__.resolve(Greet)({ 
               message: foo, ...__glintDSL__.NamedArgsMarker }));
               }"
             `);
@@ -1010,7 +1010,7 @@ describe('Transform: rewriteTemplate', () => {
               {
               const [bar] = __glintY__.blockParams["default"];
               {
-              const __glintY__ = __glintDSL__.emitComponent(__glintDSL__.resolve(Greet)({ 
+              __glintDSL__.emitComponent(__glintDSL__.resolve(Greet)({ 
               message: bar, ...__glintDSL__.NamedArgsMarker }));
               }
               }
@@ -1208,7 +1208,7 @@ describe('Transform: rewriteTemplate', () => {
         "{
         __glintDSL__.noop(__glintDSL__.elementTypes.div);
         __glintDSL__.noop(__glintDSL__.elementTypes["div"]);
-        const __glintY__ = __glintDSL__.emitElement("div");
+        __glintDSL__.emitElement("div");
         __glintDSL__.emitContent(__glintDSL__.resolveOrReturn(__glintRef__.args.foo)());
         }"
       `);
@@ -1269,7 +1269,7 @@ describe('Transform: rewriteTemplate', () => {
       `;
 
       expect(formControls(template)).toMatchInlineSnapshot(
-        `"const __glintY__ = __glintDSL__.emitFormElement<{ "from": globalThis.HTMLElementTagNameMap["input"]; "to"?: globalThis.HTMLElementTagNameMap["input"]; "value": globalThis.HTMLElementTagNameMap["input"]; "empty"?: globalThis.HTMLElementTagNameMap["input"]; "connector"?: globalThis.HTMLElementTagNameMap["select"] | globalThis.RadioNodeList; "size": globalThis.RadioNodeList; }>("form");"`,
+        `"__glintDSL__.emitFormElement<{ "from": globalThis.HTMLElementTagNameMap["input"]; "to"?: globalThis.HTMLElementTagNameMap["input"]; "value": globalThis.HTMLElementTagNameMap["input"]; "empty"?: globalThis.HTMLElementTagNameMap["input"]; "connector"?: globalThis.HTMLElementTagNameMap["select"] | globalThis.RadioNodeList; "size": globalThis.RadioNodeList; }>("form");"`,
       );
     });
 
@@ -1283,7 +1283,7 @@ describe('Transform: rewriteTemplate', () => {
       `;
 
       expect(formControls(template)).toMatchInlineSnapshot(
-        `"const __glintY__ = __glintDSL__.emitFormElement<{ "all": globalThis.HTMLElementTagNameMap["input"] | globalThis.HTMLElementTagNameMap["select"]; "some"?: globalThis.HTMLElementTagNameMap["input"]; "pair": globalThis.HTMLElementTagNameMap["input"] | globalThis.RadioNodeList; }>("form");"`,
+        `"__glintDSL__.emitFormElement<{ "all": globalThis.HTMLElementTagNameMap["input"] | globalThis.HTMLElementTagNameMap["select"]; "some"?: globalThis.HTMLElementTagNameMap["input"]; "pair": globalThis.HTMLElementTagNameMap["input"] | globalThis.RadioNodeList; }>("form");"`,
       );
     });
 
@@ -1296,7 +1296,7 @@ describe('Transform: rewriteTemplate', () => {
       `;
 
       expect(formControls(template)).toMatchInlineSnapshot(
-        `"const __glintY__ = __glintDSL__.emitFormElement<{ "title": globalThis.HTMLElementTagNameMap["input"]; "role": globalThis.RadioNodeList; "other": globalThis.HTMLElementTagNameMap["input"]; }>("form");"`,
+        `"__glintDSL__.emitFormElement<{ "title": globalThis.HTMLElementTagNameMap["input"]; "role": globalThis.RadioNodeList; "other": globalThis.HTMLElementTagNameMap["input"]; }>("form");"`,
       );
     });
 
@@ -1312,7 +1312,7 @@ describe('Transform: rewriteTemplate', () => {
       `;
 
       expect(formControls(template)).toMatchInlineSnapshot(
-        `"const __glintY__ = __glintDSL__.emitFormElement<{ "toggle"?: unknown; "input"?: unknown; "field"?: unknown; "yielded"?: unknown; "custom"?: unknown; }>("form");"`,
+        `"__glintDSL__.emitFormElement<{ "toggle"?: unknown; "input"?: unknown; "field"?: unknown; "yielded"?: unknown; "custom"?: unknown; }>("form");"`,
       );
     });
 
@@ -1361,7 +1361,7 @@ describe('Transform: rewriteTemplate', () => {
           '<form><div id="elements"></div><a name="elements"></a><input type="image" name="elements"><input name="from"></form>',
         ),
       ).toMatchInlineSnapshot(
-        `"const __glintY__ = __glintDSL__.emitFormElement<{ "from": globalThis.HTMLElementTagNameMap["input"]; }>("form");"`,
+        `"__glintDSL__.emitFormElement<{ "from": globalThis.HTMLElementTagNameMap["input"]; }>("form");"`,
       );
     });
 
@@ -1376,7 +1376,7 @@ describe('Transform: rewriteTemplate', () => {
       `;
 
       expect(formControls(template)).toMatchInlineSnapshot(
-        `"const __glintY__ = __glintDSL__.emitFormElement<{ "size"?: globalThis.RadioNodeList & { value: "s" | "l" | "" }; "mixed": globalThis.HTMLElementTagNameMap["input"] | globalThis.RadioNodeList; "row": globalThis.HTMLElementTagNameMap["input"] | globalThis.RadioNodeList; "many"?: globalThis.HTMLElementTagNameMap["input"] | globalThis.RadioNodeList; }>("form");"`,
+        `"__glintDSL__.emitFormElement<{ "size"?: globalThis.RadioNodeList & { value: "s" | "l" | "" }; "mixed": globalThis.HTMLElementTagNameMap["input"] | globalThis.RadioNodeList; "row": globalThis.HTMLElementTagNameMap["input"] | globalThis.RadioNodeList; "many"?: globalThis.HTMLElementTagNameMap["input"] | globalThis.RadioNodeList; }>("form");"`,
       );
     });
 
@@ -1390,7 +1390,7 @@ describe('Transform: rewriteTemplate', () => {
       expect(
         code.split('\n').find((line) => line.includes('emitFormElement')),
       ).toMatchInlineSnapshot(
-        `"const __glintY__ = __glintDSL__.emitFormElement<{ "row"?: globalThis.HTMLElementTagNameMap["input"] | globalThis.RadioNodeList; }>("form");"`,
+        `"__glintDSL__.emitFormElement<{ "row"?: globalThis.HTMLElementTagNameMap["input"] | globalThis.RadioNodeList; }>("form");"`,
       );
     });
 
@@ -1403,7 +1403,7 @@ describe('Transform: rewriteTemplate', () => {
       `;
 
       expect(formControls(template)).toMatchInlineSnapshot(
-        `"const __glintY__ = __glintDSL__.emitFormElement<{ "field"?: unknown; }>("form");"`,
+        `"__glintDSL__.emitFormElement<{ "field"?: unknown; }>("form");"`,
       );
     });
 
@@ -1411,7 +1411,7 @@ describe('Transform: rewriteTemplate', () => {
       expect(
         formControls('<form><input name="a" name="b" type="image" type="text"></form>'),
       ).toMatchInlineSnapshot(
-        `"const __glintY__ = __glintDSL__.emitFormElement<{ "b": globalThis.HTMLElementTagNameMap["input"]; }>("form");"`,
+        `"__glintDSL__.emitFormElement<{ "b": globalThis.HTMLElementTagNameMap["input"]; }>("form");"`,
       );
     });
 
@@ -1436,11 +1436,11 @@ describe('Transform: rewriteTemplate', () => {
       );
       expect(code.split('\n').filter((line) => line.includes('emitFormElement')))
         .toMatchInlineSnapshot(`
-        [
-          "const __glintY__ = __glintDSL__.emitFormElement<{ "a": globalThis.HTMLElementTagNameMap["input"]; }>("form");",
-          "const __glintY__ = __glintDSL__.emitFormElement<{ "b": globalThis.HTMLElementTagNameMap["select"]; }>("form");",
-        ]
-      `);
+          [
+            "__glintDSL__.emitFormElement<{ "a": globalThis.HTMLElementTagNameMap["input"]; }>("form");",
+            "__glintDSL__.emitFormElement<{ "b": globalThis.HTMLElementTagNameMap["select"]; }>("form");",
+          ]
+        `);
     });
 
     test('form controls in a special form from an import', () => {
@@ -1451,7 +1451,7 @@ describe('Transform: rewriteTemplate', () => {
       expect(
         code.split('\n').find((line) => line.includes('emitFormElement')),
       ).toMatchInlineSnapshot(
-        `"const __glintY__ = __glintDSL__.emitFormElement<{ "x": globalThis.HTMLElementTagNameMap["input"]; }>("form");"`,
+        `"__glintDSL__.emitFormElement<{ "x": globalThis.HTMLElementTagNameMap["input"]; }>("form");"`,
       );
     });
 
@@ -1465,13 +1465,13 @@ describe('Transform: rewriteTemplate', () => {
       `;
 
       expect(formControls(template)).toMatchInlineSnapshot(
-        `"const __glintY__ = __glintDSL__.emitFormElement<{ "go"?: unknown; "other"?: unknown; "size"?: globalThis.RadioNodeList & { value: "s" | "l" | "" }; }>("form");"`,
+        `"__glintDSL__.emitFormElement<{ "go"?: unknown; "other"?: unknown; "size"?: globalThis.RadioNodeList & { value: "s" | "l" | "" }; }>("form");"`,
       );
     });
 
     test('form controls in mixed case', () => {
       expect(formControls('<form><textArea name="notes"></textArea></form>')).toMatchInlineSnapshot(
-        `"const __glintY__ = __glintDSL__.emitFormElement<{ "notes": globalThis.HTMLElementTagNameMap["textarea"]; }>("form");"`,
+        `"__glintDSL__.emitFormElement<{ "notes": globalThis.HTMLElementTagNameMap["textarea"]; }>("form");"`,
       );
     });
 
@@ -1479,7 +1479,7 @@ describe('Transform: rewriteTemplate', () => {
       expect(
         formControls('<form><input TYPE="image" NAME="go"><input Name="from"></form>'),
       ).toMatchInlineSnapshot(
-        `"const __glintY__ = __glintDSL__.emitFormElement<{ "from": globalThis.HTMLElementTagNameMap["input"]; }>("form");"`,
+        `"__glintDSL__.emitFormElement<{ "from": globalThis.HTMLElementTagNameMap["input"]; }>("form");"`,
       );
     });
 
@@ -1500,7 +1500,7 @@ describe('Transform: rewriteTemplate', () => {
       `;
 
       expect(formControls(template)).toMatchInlineSnapshot(
-        `"const __glintY__ = __glintDSL__.emitFormElement<{ "text": globalThis.HTMLElementTagNameMap["input"]; "maybe": globalThis.HTMLElementTagNameMap["input"]; "image"?: globalThis.HTMLElementTagNameMap["input"]; "unknown"?: globalThis.HTMLElementTagNameMap["input"]; }>("form");"`,
+        `"__glintDSL__.emitFormElement<{ "text": globalThis.HTMLElementTagNameMap["input"]; "maybe": globalThis.HTMLElementTagNameMap["input"]; "image"?: globalThis.HTMLElementTagNameMap["input"]; "unknown"?: globalThis.HTMLElementTagNameMap["input"]; }>("form");"`,
       );
     });
 
@@ -1511,11 +1511,11 @@ describe('Transform: rewriteTemplate', () => {
         "{
         __glintDSL__.noop(__glintDSL__.elementTypes.form);
         __glintDSL__.noop(__glintDSL__.elementTypes["form"]);
-        const __glintY__ = __glintDSL__.emitElement("form");
+        __glintDSL__.emitElement("form");
         {
         __glintDSL__.noop(__glintDSL__.elementTypes.input);
         __glintDSL__.noop(__glintDSL__.elementTypes["input"]);
-        const __glintY__ = __glintDSL__.emitElement("input");
+        __glintDSL__.emitElement("input");
         }
         }"
       `);
@@ -1566,26 +1566,26 @@ describe('Transform: rewriteTemplate', () => {
 
       expect(templateBody(template)).toMatchInlineSnapshot(`
         "{
-        const __glintY__ = __glintDSL__.emitSVGElement("svg");
+        __glintDSL__.emitSVGElement("svg");
         {
-        const __glintY__ = __glintDSL__.emitSVGElement("foreignObject");
-        {
-        __glintDSL__.noop(__glintDSL__.elementTypes.div);
-        __glintDSL__.noop(__glintDSL__.elementTypes["div"]);
-        const __glintY__ = __glintDSL__.emitElement("div");
-        }
-        }
-        {
-        const __glintY__ = __glintDSL__.emitSVGElement("svg");
-        }
-        {
-        const __glintY__ = __glintDSL__.emitSVGElement("circle");
-        }
-        }
+        __glintDSL__.emitSVGElement("foreignObject");
         {
         __glintDSL__.noop(__glintDSL__.elementTypes.div);
         __glintDSL__.noop(__glintDSL__.elementTypes["div"]);
-        const __glintY__ = __glintDSL__.emitElement("div");
+        __glintDSL__.emitElement("div");
+        }
+        }
+        {
+        __glintDSL__.emitSVGElement("svg");
+        }
+        {
+        __glintDSL__.emitSVGElement("circle");
+        }
+        }
+        {
+        __glintDSL__.noop(__glintDSL__.elementTypes.div);
+        __glintDSL__.noop(__glintDSL__.elementTypes["div"]);
+        __glintDSL__.emitElement("div");
         }"
       `);
     });
@@ -1599,7 +1599,7 @@ describe('Transform: rewriteTemplate', () => {
         "{
         __glintDSL__.noop(__glintDSL__.elementTypes.my_element);
         __glintDSL__.noop(__glintDSL__.elementTypes["my-element"]);
-        const __glintY__ = __glintDSL__.emitElement("my-element");
+        __glintDSL__.emitElement("my-element");
         __glintDSL__.emitContent(__glintDSL__.resolveOrReturn(__glintRef__.args.foo)());
         }"
       `);
@@ -1630,7 +1630,7 @@ describe('Transform: rewriteTemplate', () => {
 
       expect(templateBody(template)).toMatchInlineSnapshot(`
         "{
-        const __glintY__ = __glintDSL__.emitComponent(__glintDSL__.resolve(__glintDSL__.Globals.Foo)({ 
+        __glintDSL__.emitComponent(__glintDSL__.resolve(__glintDSL__.Globals.Foo)({ 
         bar: "hello", ...__glintDSL__.NamedArgsMarker }));
         }"
       `);
@@ -1690,7 +1690,7 @@ describe('Transform: rewriteTemplate', () => {
 
       expect(templateBody(template, { globals: [] })).toMatchInlineSnapshot(`
         "{
-        const __glintY__ = __glintDSL__.emitComponent(__glintDSL__.resolve(foo?.bar)({ 
+        __glintDSL__.emitComponent(__glintDSL__.resolve(foo?.bar)({ 
         arg: "hello", ...__glintDSL__.NamedArgsMarker }));
         }"
       `);
@@ -1701,7 +1701,7 @@ describe('Transform: rewriteTemplate', () => {
 
       expect(templateBody(template)).toMatchInlineSnapshot(`
         "{
-        const __glintY__ = __glintDSL__.emitComponent(__glintDSL__.resolve(__glintRef__.args.foo)({ 
+        __glintDSL__.emitComponent(__glintDSL__.resolve(__glintRef__.args.foo)({ 
         arg: "hello", ...__glintDSL__.NamedArgsMarker }));
         }"
       `);
@@ -1712,7 +1712,7 @@ describe('Transform: rewriteTemplate', () => {
 
       expect(templateBody(template)).toMatchInlineSnapshot(`
         "{
-        const __glintY__ = __glintDSL__.emitComponent(__glintDSL__.resolve(__glintRef__.this.foo)({ 
+        __glintDSL__.emitComponent(__glintDSL__.resolve(__glintRef__.this.foo)({ 
         arg: "hello", ...__glintDSL__.NamedArgsMarker }));
         }"
       `);
@@ -1756,7 +1756,7 @@ describe('Transform: rewriteTemplate', () => {
 
       expect(templateBody(template, { globals: [] })).toMatchInlineSnapshot(`
         "{
-        const __glintY__ = __glintDSL__.emitComponent(__glintDSL__.resolve(Foo)({ 
+        __glintDSL__.emitComponent(__glintDSL__.resolve(Foo)({ 
         arg: \`\${__glintDSL__.resolveOrReturn(baz)()}\`, ...__glintDSL__.NamedArgsMarker }));
         }"
       `);

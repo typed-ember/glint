@@ -1008,7 +1008,7 @@ export function templateToTypescript(
         mapper.indent();
 
         // Resolve the component and stash into the `__glintY__` variable for later invocation.
-        mapper.text('const __glintY__ = __glintDSL__.emitComponent(');
+        mapper.text(`${elementBinding(node, 'component')}__glintDSL__.emitComponent(`);
 
         // Error boundary: "Expected 1 arguments, but got 0." e.g. when invoking `<ComponentThatHasArgs />`
         mapper.forNode(node.path, () => {
@@ -1188,6 +1188,8 @@ export function templateToTypescript(
         mapper.newline();
         mapper.indent();
 
+        let binding = elementBinding(node, 'element');
+
         if (inHtmlContext === 'default') {
           // The tag name is mapped onto discarded `elementTypes` lookups
           // (rather than onto `emitElement`'s string argument) so that
@@ -1230,23 +1232,23 @@ export function templateToTypescript(
           // JSDoc has no type arguments.
           let controls = node.tag === 'form' && !useJsDoc ? collectFormControls(node) : undefined;
           if (controls?.size) {
-            mapper.text('const __glintY__ = __glintDSL__.emitFormElement<{ ');
+            mapper.text(`${binding}__glintDSL__.emitFormElement<{ `);
             for (let [name, control] of controls) {
               let key = JSON.stringify(name) + (control.none ? '?' : '');
               mapper.text(`${key}: ${formControlType(control)}; `);
             }
             mapper.text('}>("form");');
           } else {
-            mapper.text(`const __glintY__ = __glintDSL__.emitElement("${node.tag}");`);
+            mapper.text(`${binding}__glintDSL__.emitElement("${node.tag}");`);
           }
         } else {
           // In SVG/MathML context the tag name stays mapped onto the emit
           // function's argument: its `keyof` constraint anchors "unknown
           // element" diagnostics there.
           if (inHtmlContext === 'svg') {
-            mapper.text('const __glintY__ = __glintDSL__.emitSVGElement("');
+            mapper.text(`${binding}__glintDSL__.emitSVGElement("`);
           } else {
-            mapper.text('const __glintY__ = __glintDSL__.emitMathMlElement("');
+            mapper.text(`${binding}__glintDSL__.emitMathMlElement("`);
           }
           mapper.forNode(node.path, () => {
             mapper.text(node.tag);
@@ -1472,6 +1474,20 @@ export function templateToTypescript(
         tag.includes('.') ||
         scope.hasBinding(tag)
       );
+    }
+
+    /**
+     * The declaration of the `__glintY__` binding, or nothing when no
+     * generated code reads it. An unread binding is a TS6133 error under
+     * `noUnusedLocals` where TypeScript checks the generated code directly.
+     */
+    function elementBinding(node: AST.ElementNode, kind: 'component' | 'element'): string {
+      let isRead =
+        node.modifiers.length > 0 ||
+        node.attributes.some((attr) => !attr.name.startsWith('@')) ||
+        (kind === 'component' && !node.selfClosing);
+
+      return isRead ? 'const __glintY__ = ' : '';
     }
 
     function emitAttributesAndModifiers(
