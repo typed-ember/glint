@@ -1,5 +1,17 @@
 # Changelog
 
+## Release (2026-12-10)
+
+* @glint/ember-tsc 1.14.6 (patch)
+* @glint/tsserver-plugin 2.7.19 (patch)
+
+#### :bug: Bug Fix
+* `@glint/ember-tsc`
+  * [#1287](https://github.com/typed-ember/glint/pull/1287) Do not declare an unread __glintY__ binding ([@NullVoxPopuli-ai-agent](https://github.com/NullVoxPopuli-ai-agent))
+
+#### Committers: 1
+- @NullVoxPopuli's reduced-access machine account for AI usage ([@NullVoxPopuli-ai-agent](https://github.com/NullVoxPopuli-ai-agent))
+
 ## Release (2026-12-04)
 
 * @glint/ember-tsc 1.14.5 (patch)
