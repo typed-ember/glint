@@ -69,7 +69,7 @@ describe('Transform: rewriteModule', () => {
 
           static { ({} as typeof import("@glint/ember-tsc/-private/dsl")).templateForBackingValue(this, function(__glintRef__, __glintDSL__: typeof import("@glint/ember-tsc/-private/dsl")) {
         {
-        const __glintY__ = __glintDSL__.emitComponent(__glintDSL__.resolve(__glintRef__.this.X)());
+        __glintDSL__.emitComponent(__glintDSL__.resolve(__glintRef__.this.X)());
         }
         __glintRef__; __glintDSL__;
         }) }
@@ -1121,7 +1121,7 @@ describe('Transform: rewriteModule', () => {
 
           export default ({} as typeof import("@glint/ember-tsc/-private/dsl")).templateExpression((__glintRef__, __glintDSL__: typeof import("@glint/ember-tsc/-private/dsl")) => {
           {
-          const __glintY__ = __glintDSL__.emitComponent(__glintDSL__.resolve(SmolComp)({ 
+          __glintDSL__.emitComponent(__glintDSL__.resolve(SmolComp)({ 
           name: "Ember", ...__glintDSL__.NamedArgsMarker }));
           }
           __glintRef__; __glintDSL__;
