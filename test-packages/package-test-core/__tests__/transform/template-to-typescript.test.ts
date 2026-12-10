@@ -1762,6 +1762,21 @@ describe('Transform: rewriteTemplate', () => {
       `);
     });
 
+    test('unquoted text arg value maps back to the value', () => {
+      let template = '<Foo @arg=hello />';
+      let { result } = templateToTypescript(template, { typesModule: '@glint/template' });
+      let start = result!.code.indexOf('hello');
+
+      let mapping = result!.mapping.narrowestMappingForTransformedRange({
+        start,
+        end: start + 'hello'.length,
+      });
+
+      expect(template.slice(mapping!.originalRange.start, mapping!.originalRange.end)).toBe(
+        'hello',
+      );
+    });
+
     test('with yielded component', () => {
       let template = stripIndent`
         <Foo as |NS|>
