@@ -14,6 +14,7 @@ import { calculateTemplateSpans } from './inlining/tagged-strings.js';
 import {
   buildTransformedModule,
   parseError,
+  recoveredTransformError,
   RewriteInput,
   toTransformError,
 } from './rewrite-module.js';
@@ -88,6 +89,17 @@ export function rewriteModuleStandalone(
     data = preprocess(contents, filename).data;
   } catch (e) {
     errors.push(toTransformError(parseError(e, filename), script));
+    return buildTransformedModule(script, { errors, directives, partialSpans });
+  }
+
+  // This path needs a script that parses, so a syntax error is handled as if
+  // content-tag had thrown it, even when the templates were still found.
+  if (data.contentTagErrors) {
+    // The first error is the parse error. The ones after it come from
+    // reading the file without parsing it, and can be about markup that was
+    // read as code.
+    let [error] = data.contentTagErrors;
+    errors.push(recoveredTransformError(error, script));
     return buildTransformedModule(script, { errors, directives, partialSpans });
   }
 

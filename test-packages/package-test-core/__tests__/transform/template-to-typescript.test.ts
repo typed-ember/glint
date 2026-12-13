@@ -1835,27 +1835,213 @@ describe('Transform: rewriteTemplate', () => {
     });
   });
 
+  describe('directive on the line before the last line', () => {
+    let embeddingSyntax = { prefix: '<template>', suffix: '</template>' };
+
+    test('covers the last line of the template', () => {
+      let template = '{{! @glint-expect-error }}\n{{bad}}';
+      let { result } = templateToTypescript(template, {
+        typesModule: '@glint/template',
+        embeddingSyntax,
+      });
+
+      let lastLine = embeddingSyntax.prefix.length + template.indexOf('{{bad}}');
+      expect(result?.directives.map((directive) => directive.areaOfEffect)).toEqual([
+        { start: lastLine, end: embeddingSyntax.prefix.length + template.length },
+      ]);
+    });
+
+    test('covers the last line of a template that was repaired', () => {
+      let template = '{{! @glint-expect-error }}\n<Demo @na';
+      let { result } = templateToTypescript(template, {
+        typesModule: '@glint/template',
+        embeddingSyntax,
+      });
+
+      // The range is in the text the user wrote, without the `/>` that was
+      // added to close the tag.
+      let lastLine = embeddingSyntax.prefix.length + template.indexOf('<Demo');
+      expect(result?.directives.map((directive) => directive.areaOfEffect)).toEqual([
+        { start: lastLine, end: embeddingSyntax.prefix.length + template.length },
+      ]);
+    });
+  });
+
   describe('error conditions', () => {
     test('Handlebars syntax error', () => {
+      // A `)` with no `(` before it cannot be repaired.
+      let { errors } = templateToTypescript('<Foo @attr={{foo bar)}} />', {
+        typesModule: '@glint/template',
+      });
+
+      expect(errors).toHaveLength(1);
+      expect(errors[0].location).toEqual({ start: 17, end: 20 });
+      expect(errors[0].message).toMatch(/^Parse error on line 1:/);
+    });
+
+    describe('a name or a value that is still to be typed', () => {
+      function rewrite(
+        template: string,
+        options: Omit<TemplateToTypescriptOptions, 'typesModule'> = {},
+      ): { code: string; errors: Array<unknown> } {
+        let { result, errors } = templateToTypescript(template, {
+          typesModule: '@glint/template',
+          ...options,
+        });
+        return { code: result?.code ?? '', errors };
+      }
+
+      // The placeholder is on a line of its own, after a line that turns
+      // off TypeScript's error for it.
+      const placeholder = '\n// @ts-ignore\nɵ\n';
+
+      test('a path that ends in a dot is emitted with a placeholder name', () => {
+        let { code, errors } = rewrite('{{this.}}');
+
+        expect(code).toContain(`__glintRef__.this.${placeholder}`);
+        expect(errors).toEqual([
+          { location: { start: 2, end: 7 }, message: 'A name is missing after `.`' },
+        ]);
+      });
+
+      test('a path that ends in a dot in a mustache that is not closed', () => {
+        let { code, errors } = rewrite('<p>{{this.foo.</p>');
+
+        expect(code).toContain(`__glintRef__.this.foo?.${placeholder}`);
+        expect(errors).toEqual([
+          { location: { start: 5, end: 14 }, message: 'A name is missing after `.`' },
+          { location: { start: 3, end: 14 }, message: 'This mustache is not closed' },
+        ]);
+      });
+
+      test('an `@` with no name', () => {
+        let { code, errors } = rewrite('{{@}}');
+
+        expect(code).toContain(`__glintRef__.args.${placeholder}`);
+        expect(errors).toEqual([
+          { location: { start: 2, end: 3 }, message: 'A name is missing after `@`' },
+        ]);
+      });
+
+      test('a hash pair with no value', () => {
+        let { code, errors } = rewrite('<Foo @attr={{foo bar=}} />');
+
+        expect(code).toContain(`bar: ${placeholder}`);
+        expect(errors).toEqual([
+          { location: { start: 17, end: 21 }, message: 'A value is missing after `=`' },
+        ]);
+      });
+
+      test('block params with no name', () => {
+        let { code, errors } = rewrite('{{#each this.items as |');
+
+        expect(code).toContain('__glintRef__.this.items');
+        expect(errors.map((error) => (error as { message: string }).message)).toEqual([
+          'A name is missing in these block params',
+          'These block params are not closed',
+          'This mustache is not closed',
+          'The `each` block is not closed',
+        ]);
+      });
+
+      test('the placeholder maps to where the name would be typed', () => {
+        let template = '{{this.}}';
+        let { result } = templateToTypescript(template, { typesModule: '@glint/template' });
+        let code = result?.code ?? '';
+
+        let placeholders: Array<{ original: unknown; transformed: string }> = [];
+        let visit = (mapping: NonNullable<typeof result>['mapping']): void => {
+          if (mapping.placeholder) {
+            let { start, end } = mapping.transformedRange;
+            placeholders.push({
+              original: mapping.originalRange,
+              transformed: code.slice(start, end),
+            });
+          }
+          mapping.children.forEach(visit);
+        };
+        if (result) visit(result.mapping);
+
+        expect(placeholders).toEqual([{ original: { start: 7, end: 7 }, transformed: 'ɵ' }]);
+      });
+
+      test('a mustache with nothing in it is left out', () => {
+        let { code, errors } = rewrite('<p>{{</p>{{this.foo}}');
+
+        expect(code).toContain('__glintRef__.this.foo');
+        expect(errors).toEqual([
+          { location: { start: 3, end: 5 }, message: 'This mustache is empty' },
+        ]);
+      });
+
+      test('a `<` with no tag name is left out', () => {
+        let { code, errors } = rewrite('<p>a <</p>{{this.foo}}');
+
+        expect(code).toContain('__glintRef__.this.foo');
+        expect(errors).toEqual([
+          { location: { start: 5, end: 6 }, message: 'This `<` has no tag name' },
+        ]);
+      });
+
+      test('a keyword with too few params still emits the params it has', () => {
+        let { code, errors } = rewrite('{{if this.}}', { specialForms: { if: 'if' } });
+
+        expect(code).toContain(`(__glintDSL__.noop([__glintRef__.this.${placeholder}, ]) as any)`);
+        expect(errors).toEqual([
+          { location: { start: 5, end: 10 }, message: 'A name is missing after `.`' },
+          { location: { start: 0, end: 12 }, message: '{{if}} requires at least two parameters' },
+        ]);
+      });
+    });
+
+    test('a string left open in a mustache', () => {
       let { errors } = templateToTypescript('<Foo @attr={{"123}} />', {
         typesModule: '@glint/template',
       });
 
+      // The string runs to the end of the line, so the mustache and the tag
+      // are left open too.
       expect(errors).toEqual([
-        {
-          location: { start: 11, end: 13 },
-          message: stripIndent`
-            Parse error on line 1:
-            <Foo @attr={{\"123}} />
-            -------------^
-            Expecting 'OPEN_SEXPR', 'ID', 'OPEN_ARRAY', 'STRING', 'NUMBER', 'BOOLEAN', 'UNDEFINED', 'NULL', 'DATA', got 'INVALID'
-          `,
-        },
+        { location: { start: 13, end: 22 }, message: 'This string is not closed' },
+        { location: { start: 11, end: 22 }, message: 'This mustache is not closed' },
+        { location: { start: 0, end: 22 }, message: 'The `Foo` tag is not closed' },
       ]);
     });
 
+    test('an end tag with no element to close', () => {
+      let template = [
+        '{{#if 1}}',
+        '',
+        '</Demo>',
+        '',
+        '<Demo @name={{@name />',
+        '',
+        '<p>',
+        '',
+        '<p>after</p>',
+      ].join('\n');
+      let { errors, result } = templateToTypescript(template, {
+        typesModule: '@glint/template',
+      });
+
+      // The rest of the template is still read, so every part that is not
+      // closed has its own error, and code is emitted for it.
+      expect(
+        errors.map((error) => [
+          error.message,
+          template.slice(error.location?.start, error.location?.end),
+        ]),
+      ).toEqual([
+        ['The `Demo` end tag has no element to close', '</Demo>'],
+        ['This mustache is not closed', '{{@name'],
+        ['The `p` element is not closed', '<p>'],
+        ['The `if` block is not closed', '{{#if 1}}'],
+      ]);
+      expect(result?.code).toContain('Demo');
+    });
+
     test('HTML syntax error', () => {
-      let { errors } = templateToTypescript('<Foo </Foo>', {
+      let { errors } = templateToTypescript('<Foo "a" />', {
         typesModule: '@glint/template',
       });
 
@@ -1863,8 +2049,20 @@ describe('Transform: rewriteTemplate', () => {
         {
           location: { start: 5, end: 5 },
           message:
-            "< is not a valid character within attribute names: (error occurred in 'an unknown module' @ line 1 : column 5)",
+            "\" is not a valid character within attribute names: (error occurred in 'an unknown module' @ line 1 : column 5)",
         },
+      ]);
+    });
+
+    test('a start tag that is missing its `>` before its own end tag', () => {
+      let template = '<Foo </Foo>';
+      let { errors } = templateToTypescript(template, {
+        typesModule: '@glint/template',
+      });
+
+      // Only the `>` is missing, so the end tag still closes the element.
+      expect(errors).toEqual([
+        { location: { start: 0, end: 4 }, message: 'The `Foo` tag is not closed' },
       ]);
     });
 
@@ -2091,9 +2289,47 @@ describe('Transform: rewriteTemplate', () => {
       expect(errors).toEqual([
         {
           message: '{{#testIf}} requires exactly one condition',
-          location: { start: 0, end: 32 },
+          location: { start: 3, end: 9 },
         },
       ]);
+    });
+
+    test('block {{#if}} with no condition still emits its contents', () => {
+      let { errors, result } = templateToTypescript(
+        stripIndent`
+          {{#testIf}}
+            {{@inside}}
+          {{else}}
+            {{@otherwise}}
+          {{/testIf}}
+        `,
+        { typesModule: '@glint/template', specialForms: { testIf: 'if' } },
+      );
+
+      expect(errors.map((error) => error.message)).toEqual([
+        '{{#testIf}} requires exactly one condition',
+      ]);
+      expect(result?.code).toContain('__glintRef__.args.inside');
+      expect(result?.code).toContain('__glintRef__.args.otherwise');
+    });
+
+    test('block {{#unless}} with no condition', () => {
+      let { errors, result } = templateToTypescript(
+        stripIndent`
+          {{#testUnless}}
+            {{@inside}}
+          {{/testUnless}}
+        `,
+        { typesModule: '@glint/template', specialForms: { testUnless: 'if-not' } },
+      );
+
+      expect(errors).toEqual([
+        {
+          message: '{{#testUnless}} requires exactly one condition',
+          location: { start: 3, end: 13 },
+        },
+      ]);
+      expect(result?.code).toContain('__glintRef__.args.inside');
     });
 
     test('named blocks mixed with other content', () => {

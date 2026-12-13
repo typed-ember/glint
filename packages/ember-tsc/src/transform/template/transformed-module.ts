@@ -275,12 +275,13 @@ export default class TransformedModule {
   public toVolarMappings(filenameFilter?: string): CodeMapping[] {
     const codeMappings: CodeMapping[] = [];
 
-    // When content-tag failed to parse the file, the "transformed" contents
-    // are the raw source (see `rewriteModule`). We still map it so that
-    // completions/hover/navigation keep working in the script portions while
-    // the user is mid-edit, but we disable `verification` so Volar drops the
-    // flood of TS diagnostics against the unparsed `<template>` tags; the
-    // content-tag parse error itself is surfaced separately.
+    // A content-tag error is recorded when a template has no closing tag, or
+    // when content-tag could not read the file at all. The transformed
+    // contents then still have a raw `<template>` in them (see
+    // `rewriteModule`), so we disable `verification`. Volar drops TS's
+    // diagnostics for the file, and the content-tag error is the one that is
+    // surfaced. A file with a syntax error whose templates were all found
+    // records no content-tag error, so TS's diagnostics stay on.
     const hasContentTagError = this.errors.some((error) => error.isContentTagError);
 
     const push = (
@@ -311,7 +312,9 @@ export default class TransformedModule {
         sourceOffsets: [sourceOffset],
         generatedOffsets: [generatedOffset],
         lengths: [length],
-        data: codeInformation || {},
+        data: hasContentTagError
+          ? { ...codeInformation, verification: false }
+          : codeInformation || {},
       });
     };
 
@@ -333,7 +336,9 @@ export default class TransformedModule {
         generatedOffsets: [generatedOffset],
         lengths: [sourceLength],
         generatedLengths: [generatedLength],
-        data: { verification: codeInformation?.verification ?? true },
+        data: {
+          verification: hasContentTagError ? false : (codeInformation?.verification ?? true),
+        },
       });
     };
 
@@ -410,6 +415,17 @@ export default class TransformedModule {
             pushWide(hbsStart, hbsLength, tsStart, tsLength, mapping.codeInformation);
           }
         }
+      } else if (mapping.placeholder) {
+        // The name was not typed, so its source span is empty. Mapping that
+        // point to the whole generated name sends a completion request there
+        // to the start of the name.
+        codeMappings.push({
+          sourceOffsets: [hbsStart],
+          generatedOffsets: [tsStart],
+          lengths: [0],
+          generatedLengths: [tsLength],
+          data: { ...mapping.codeInformation, verification: false },
+        });
       } else {
         if (hbsLength === tsLength) {
           push(hbsStart, tsStart, hbsLength, mapping.codeInformation);
@@ -456,8 +472,6 @@ export default class TransformedModule {
 
             // This enables symbol/outline info for the transformed TS to appear in for the .gts file.
             structure: true,
-
-            ...(hasContentTagError ? { verification: false } : null),
           });
         }
       }

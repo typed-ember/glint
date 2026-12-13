@@ -65,11 +65,19 @@ async function copyWasmFile() {
   const targetBinDir = join(targetDir, 'bin');
   const targetBinWasm = join(targetBinDir, 'content_tag_bg.wasm');
 
+  // glimmerust, used as content-tag's `findEnd`, is a wasm module too.
+  const glimmerustWasm = join(
+    __dirname,
+    '../../ember-tsc/node_modules/glimmerust/pkg/node/glimmerust_bg.wasm',
+  );
+
   try {
     await mkdir(targetDir, { recursive: true });
     await mkdir(targetBinDir, { recursive: true });
     await copyFile(sourceWasm, targetWasm);
     await copyFile(sourceWasm, targetBinWasm);
+    await copyFile(glimmerustWasm, join(targetDir, 'glimmerust_bg.wasm'));
+    await copyFile(glimmerustWasm, join(targetBinDir, 'glimmerust_bg.wasm'));
     console.log('Copied WASM file to glint-ember-tsc-pack');
   } catch (error) {
     console.error('Failed to copy WASM file:', error);

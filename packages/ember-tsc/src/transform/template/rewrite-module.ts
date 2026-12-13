@@ -1,6 +1,7 @@
 import { GlintEmitMetadata } from '@glint/ember-tsc/config-types';
 import * as path from 'node:path';
 import type ts from 'typescript';
+import type { ContentTagError } from '../../environment-ember-template-imports/-private/environment/common.js';
 import { GlintEnvironment } from '../../config/index.js';
 import { assert, TSLib } from '../util.js';
 
@@ -60,19 +61,19 @@ export function buildTransformedModule(
   let sparseSpans = completeCorrelatedSpans(partialSpans);
   let { contents, correlatedSpans } = calculateTransformedSource(script, sparseSpans, directives);
 
-  // When content-tag fails to parse the .gts/.gjs source (which happens
-  // constantly while the user is mid-keystroke, e.g. right after typing
-  // `foo.`), the "transformed" output above is just the raw source (still
-  // containing `<template>` tags etc.). We keep that raw source as the
-  // transformed contents so that TypeScript's error-tolerant parser can
-  // continue to power completions/hover/navigation in the script portions
-  // of the file. The flood of misleading syntax/type errors TS would report
-  // against the still-unparsed `<template>` tags is suppressed via the
-  // mappings instead: `toVolarMappings` disables `verification` for every
-  // mapping when a content-tag error is present, so Volar drops all TS
-  // diagnostics for the file. The content-tag error itself is preserved on
-  // `errors` and surfaced as the sole diagnostic by the `g-compiler-errors`
-  // language service plugin (and by the CLI's decorateProgram patch).
+  // When the .gts/.gjs source has a syntax error (which happens constantly
+  // while the user is mid-keystroke, e.g. right after typing `foo.`),
+  // content-tag usually still finds the templates, so they are transformed as
+  // usual and TypeScript reports the syntax error itself. When a template has
+  // no closing tag, its raw `<template>` is still in the output above. We
+  // keep that so TypeScript's error-tolerant parser can continue to power
+  // completions/hover/navigation in the script portions of the file. The
+  // flood of misleading syntax/type errors TS would report against the raw
+  // `<template>` tag is suppressed via the mappings instead:
+  // `toVolarMappings` disables `verification` for every mapping when a
+  // content-tag error is present, so Volar drops all TS diagnostics for the
+  // file. The content-tag error itself is preserved on `errors` and surfaced
+  // by the TS plugin (and by the CLI's decorateProgram patch).
   return new TransformedModule(contents, errors, directives, correlatedSpans, script.filename);
 }
 
@@ -98,7 +99,25 @@ function calculateCorrelatedSpans(
     partialSpans.push(generateAutoImportAnchor(script));
   }
 
-  let { ast, emitMetadata, error } = parseScript(ts, script, environment);
+  let { ast, emitMetadata, error, recoveredErrors } = parseScript(ts, script, environment);
+
+  // When a template has no closing tag, its raw `<template>` is still in the
+  // output, so TypeScript's diagnostics are turned off and content-tag's
+  // error is reported. The templates that were found may then have been cut
+  // at the wrong closing tag, so their own errors are left out. They are
+  // still transformed, so completions in them keep working.
+  //
+  // Only the missing closing tags are reported. The markup of a template that
+  // was not found is read as code, which gives errors that mean nothing.
+  //
+  // Any other error in a file whose templates were found is left to
+  // TypeScript, which reports the syntax error itself along with its usual
+  // diagnostics for the rest of the file.
+  let missingClosingTags = recoveredErrors.filter((error) => error.kind === 'missing-closing-tag');
+  let templatesMissed = missingClosingTags.length > 0;
+  for (let missingClosingTag of missingClosingTags) {
+    errors.push(recoveredTransformError(missingClosingTag, script));
+  }
 
   if (error) {
     errors.push(toTransformError(error, script));
@@ -122,7 +141,7 @@ function calculateCorrelatedSpans(
           let result = calculateTaggedTemplateSpans(ts, node, meta, script, environment);
 
           directives.push(...result.directives);
-          errors.push(...result.errors);
+          if (!templatesMissed) errors.push(...result.errors);
           partialSpans.push(...result.partialSpans);
         } else if (ts.isModuleDeclaration(node)) {
           // don't traverse into declare module
@@ -152,6 +171,12 @@ type ParseResult = {
   ast: ts.SourceFile;
   emitMetadata: WeakMap<ts.Node, GlintEmitMetadata>;
   error?: ParseError;
+  /**
+   * The errors in a file with a syntax error whose templates were still
+   * looked for. Unlike `error`, the templates that were found were
+   * transformed, so the file is processed as usual.
+   */
+  recoveredErrors: Array<ContentTagError>;
 };
 
 /**
@@ -228,6 +253,7 @@ function parseScript(ts: TSLib, script: SourceFile, environment: GlintEnvironmen
     data?: {
       // SAFETY: type exists elsewhere (the environments)
       templateLocations: any[];
+      contentTagErrors?: Array<ContentTagError>;
     };
   } = { contents, data: { templateLocations: [] } };
 
@@ -261,7 +287,48 @@ function parseScript(ts: TSLib, script: SourceFile, environment: GlintEnvironmen
     ast = transformed[0];
   }
 
-  return { ast, emitMetadata, error };
+  return {
+    ast,
+    emitMetadata,
+    error,
+    recoveredErrors: preprocessed.data?.contentTagErrors ?? [],
+  };
+}
+
+/**
+ * Turns an error from a file whose templates were found without parsing it
+ * into a `TransformError`.
+ */
+export function recoveredTransformError(
+  error: ContentTagError,
+  script: SourceFile,
+): TransformError {
+  let { contents } = script;
+  // A missing closing tag is reported on the whole opening tag.
+  if (error.kind === 'missing-closing-tag') {
+    return {
+      isContentTagError: true,
+      message: error.message,
+      source: script,
+      location: { start: error.start, end: error.end },
+    };
+  }
+
+  // Any other error is one character wide. An error at the end of the file is
+  // shown on the last character that is not whitespace, and an error at the
+  // end of a line on the last character of that line, so the snippet shows
+  // code rather than an empty line.
+  let contentEnd = contents.trimEnd().length;
+  let start = error.start >= contentEnd ? Math.max(0, contentEnd - 1) : error.start;
+  if (contents[start] === '\n' && start > 0 && contents[start - 1] !== '\n') {
+    start -= 1;
+  }
+  return {
+    isContentTagError: true,
+    message: error.message,
+    source: script,
+    location: { start, end: Math.min(start + 1, contents.length) },
+  };
 }
 
 export function parseError(e: unknown, filename: string): ParseError {
