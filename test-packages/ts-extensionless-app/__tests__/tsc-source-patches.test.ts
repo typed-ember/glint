@@ -3,13 +3,12 @@ import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import {
-  applyProxyPatches,
   patchTscSolutionBuilderWatchReuse,
   replaceExactlyOnce,
 } from '@glint/ember-tsc/cli/tsc-source-patches';
 
-// `ember-tsc` rewrites the compiled sources of `typescript` and
-// `@volar/typescript` as they are read off disk. Those patches match verbatim
+// `ember-tsc` rewrites the compiled sources of `typescript`
+// as they are read off disk. Those patches match verbatim
 // slices of somebody else's build output, so the thing most likely to break them
 // is a dependency upgrade — and the failure mode we care about is the quiet one,
 // where a patch stops applying (or applies to the wrong call site) and the only
@@ -22,21 +21,12 @@ import {
 
 const require = createRequire(import.meta.url);
 
-// Resolve volar from `@glint/ember-tsc`'s dependency tree — it isn't a direct
-// dependency of this test package.
-const emberTscRequire = createRequire(require.resolve('@glint/ember-tsc'));
-
-const VOLAR_PROXY_PATH = emberTscRequire.resolve(
-  '@volar/typescript/lib/node/proxyCreateProgram.js',
-);
-
 // `typescript/lib/tsc.js` is a small shim that defers to `_tsc.js`; the compiled
 // compiler (and every anchor we patch) lives in the latter. Mirror how
 // `patchCompilerSourcesForGts` picks its target: the lib file that actually
 // contains `tryGetJSExtensionForFile`.
 const TSC_PATH = resolve(dirname(require.resolve('typescript/lib/tsc')), '_tsc.js');
 
-const volarSource = readFileSync(VOLAR_PROXY_PATH, 'utf8');
 const tscSource = readFileSync(TSC_PATH, 'utf8');
 
 /** Throws if `source` is not syntactically valid JS. */
@@ -68,31 +58,6 @@ describe('replaceExactlyOnce', () => {
     expect(() => replaceExactlyOnce('a', 'zzz', 'X', 'dep', 'anchor')).toThrow(
       /update tsc-source-patches\.ts/,
     );
-  });
-});
-
-describe('@volar/typescript proxyCreateProgram patches', () => {
-  const patched = applyProxyPatches(volarSource);
-
-  test('applies against the installed volar version', () => {
-    expect(patched).not.toBe(volarSource);
-    expectParses(patched, 'proxyCreateProgram.js');
-  });
-
-  test('scopes sourceFileSnapshots to the per-project state', () => {
-    expect(volarSource).toContain('const states = new Map();');
-    expect(patched).toContain('    let sourceFileSnapshots;');
-    expect(patched).toContain(
-      'sourceFileSnapshots = state.sourceFileSnapshots ??= new language_core_1.FileMap(',
-    );
-  });
-
-  test('fails loudly when an anchor no longer matches', () => {
-    const upgraded = volarSource.replace(
-      'const { languagePlugins, language, moduleResolutionCache } = state;',
-      'const { languagePlugins, language } = state;',
-    );
-    expect(() => applyProxyPatches(upgraded)).toThrow(/failed to patch @volar\/typescript/);
   });
 });
 

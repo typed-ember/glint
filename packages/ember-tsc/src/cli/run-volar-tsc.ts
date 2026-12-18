@@ -4,7 +4,7 @@ import { createEmberLanguagePlugin } from '../volar/ember-language-plugin.js';
 import { findConfig } from '../config/index.js';
 import { VirtualGtsCode } from '../volar/gts-virtual-code.js';
 import { getTransformErrorDiagnostics } from '../transform/diagnostics/transform-errors.js';
-import { applyProxyPatches, patchTscSolutionBuilderWatchReuse } from './tsc-source-patches.js';
+import { patchTscSolutionBuilderWatchReuse } from './tsc-source-patches.js';
 
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
@@ -47,7 +47,7 @@ export function run(): void {
   main();
 }
 
-// Intercepts the compiled sources of `typescript` and `@volar/typescript` on
+// Intercepts the compiled sources of `typescript` on
 // their way off disk and rewrites them before Node compiles them. The patches
 // themselves — and the rationale for each — live in `tsc-source-patches.ts`.
 function patchCompilerSourcesForGts(): void {
@@ -59,11 +59,6 @@ function patchCompilerSourcesForGts(): void {
     const filePath = args[0];
     if (typeof filePath !== 'string') {
       return result;
-    }
-    if (filePath.endsWith('/proxyCreateProgram.js')) {
-      const text = typeof result === 'string' ? result : (result as Buffer).toString('utf8');
-      const patched = applyProxyPatches(text);
-      return typeof result === 'string' ? patched : Buffer.from(patched);
     }
     // The compiled tsc source (read here on its way to volar's runTsc).
     if (/\/typescript\/lib\/[^/]+\.js$/.test(filePath)) {

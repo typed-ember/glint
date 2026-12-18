@@ -1,5 +1,5 @@
-// Source-level patches we apply to the *compiled* sources of `typescript` and
-// `@volar/typescript` as they are read off disk (see `patchCompilerSourcesForGts`
+// Source-level patches we apply to the *compiled* sources of `typescript` as
+// they are read off disk (see `patchCompilerSourcesForGts`
 // in `run-volar-tsc.ts`).
 //
 // Every patch matches an exact, verbatim slice of the dependency's compiled
@@ -36,46 +36,7 @@ export function replaceExactlyOnce(
   return source.slice(0, first) + replacement + source.slice(first + needle.length);
 }
 
-const VOLAR_PROXY = '@volar/typescript proxyCreateProgram.js';
 const TSC = 'typescript solution-builder watch reuse';
-
-// Volar's `proxyCreateProgram` keeps its language instance and module
-// resolution cache per `configFilePath`, but `sourceFileSnapshots` is one map
-// for the whole process. Each entry holds the SourceFile it was made from.
-//
-// With project references, one physical file is a different SourceFile object
-// in each project.
-// So under `tsc -b`, each project switch replaces the snapshot,
-// and volar transforms that .gts file again.
-//
-// The map also keeps the last SourceFile of every file
-// until the process exits.
-//
-// Move the map onto volar's per-project state.
-// Then it is released together with the project's language.
-//
-// Tracking: https://github.com/typed-ember/glint/issues/1199 /
-// upstream https://github.com/volarjs/volar.js/issues/314
-export function applyProxyPatches(source: string): string {
-  source = replaceExactlyOnce(
-    source,
-    `    const sourceFileSnapshots = new language_core_1.FileMap(ts.sys.useCaseSensitiveFileNames);`,
-    `    let sourceFileSnapshots;`,
-    VOLAR_PROXY,
-    'sourceFileSnapshots declaration',
-  );
-
-  source = replaceExactlyOnce(
-    source,
-    `            const { languagePlugins, language, moduleResolutionCache } = state;`,
-    `            const { languagePlugins, language, moduleResolutionCache } = state;
-            sourceFileSnapshots = state.sourceFileSnapshots ??= new language_core_1.FileMap(ts.sys.useCaseSensitiveFileNames);`,
-    VOLAR_PROXY,
-    'per-project state destructuring',
-  );
-
-  return source;
-}
 
 // `tsc -b --watch` reconstructs each project's Program from scratch on every
 // file change: the solution builder unconditionally releases the built Program
