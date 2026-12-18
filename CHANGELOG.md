@@ -1,5 +1,21 @@
 # Changelog
 
+## Release (2026-12-18)
+
+* @glint/ember-tsc 1.15.0 (minor)
+* @glint/tsserver-plugin 2.8.0 (minor)
+
+#### :rocket: Enhancement
+* `@glint/ember-tsc`, `@glint/tsserver-plugin`
+  * [#1291](https://github.com/typed-ember/glint/pull/1291) Drop the Volar proxy patch for @volar/typescript 2.4.34 ([@NullVoxPopuli-ai-agent](https://github.com/NullVoxPopuli-ai-agent))
+
+#### :bug: Bug Fix
+* `@glint/ember-tsc`, `@glint/tsserver-plugin`
+  * [#1291](https://github.com/typed-ember/glint/pull/1291) Drop the Volar proxy patch for @volar/typescript 2.4.34 ([@NullVoxPopuli-ai-agent](https://github.com/NullVoxPopuli-ai-agent))
+
+#### Committers: 1
+- @NullVoxPopuli's reduced-access machine account for AI usage ([@NullVoxPopuli-ai-agent](https://github.com/NullVoxPopuli-ai-agent))
+
 ## Release (2026-12-10)
 
 * @glint/ember-tsc 1.14.6 (patch)
